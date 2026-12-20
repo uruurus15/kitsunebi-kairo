@@ -29,6 +29,7 @@ export const SPIRITS = {
   raicho: { name: '雷鳥', elem: 'thunder', color: '#ffe066', word: '飛び移る雷' },
   yuki: { name: '雪女', elem: 'frost', color: '#9fe8ff', word: '凍える冷気' },
   koma: { name: '狛犬', elem: 'guard', color: '#e8c890', word: '守りと力' },
+  tsuki: { name: '月兎', elem: 'moon', color: '#d8c8ff', word: '満ちる月' },
 };
 export const SLOT_NAME = { atk: '攻撃', sp: '大技', dash: 'ダッシュ', cast: '術', pas: '加護' };
 export const RARITY = [{ name: '並', k: 1, color: '#d8d0c0' }, { name: '上', k: 1.5, color: '#7fd0ff' }, { name: '極', k: 2, color: '#ffcf5a' }];
@@ -65,6 +66,13 @@ export function boonText(spirit, slot, k) {
       dash: `ダッシュ後、1回だけ攻撃を防ぐ盾をまとう`,
       cast: `術が大きくなり +${n(50)}%`,
       pas: `最大体力 +${n(15)}（すぐに回復）`,
+    },
+    moon: {
+      atk: `攻撃 +${n(20)}%、とどめを刺すと体力 +${n(3)}`,
+      sp: `大技 +${n(20)}%、当たった敵1体ごとに体力 +${n(1)}（5体まで）`,
+      dash: `ダッシュのあと1.5秒、与えるダメージ +${n(30)}%`,
+      cast: `術が敵を貫いて飛ぶ（術 +${n(20)}%）`,
+      pas: `部屋を祓うたびに体力 +${n(8)}`,
     },
   };
   return T[e][slot];

@@ -9,7 +9,7 @@ const TH = {
 };
 function hash(x, y, k = 0) { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
-const ELEM_COL = { fire: '#ff8a3a', thunder: '#ffe066', frost: '#9fe8ff', guard: '#e8c890' };
+const ELEM_COL = { fire: '#ff8a3a', thunder: '#ffe066', frost: '#9fe8ff', guard: '#e8c890', moon: '#d8c8ff' };
 const ENEMY_COL = { wisp: '#7ad0ff', boar: '#7a5a8a', kasa: '#c84a4a', lantern: '#8a8a90', samurai: '#3a3a4a', bomber: '#3a3a3a', summoner: '#6a4a8a' };
 
 export function createRenderer(canvas) {
@@ -77,6 +77,8 @@ export function createRenderer(canvas) {
       case 'nova': P({ x: e.x, y: e.y, ring: true, life: 14, size: 18, color: '#9fe8ff', grow: 2 }); burst(e.x, e.y, 14, '#dff8ff', 2.4, 18, 2, true); break;
       case 'shield': P({ x: e.x, y: e.y, ring: true, life: 14, size: 10, color: '#e8c890', grow: 1.5 }); break;
       case 'castPop': burst(e.x, e.y, 8, e.el ? ELEM_COL[e.el] : '#ffb060', 2, 16, 2, true); break;
+      case 'moonHeal': { for (let i = 0; i < 5; i++) { const k = i / 5; P({ x: e.x + (e.x2 - e.x) * k, y: e.y + (e.y2 - e.y) * k, vx: 0, vy: -0.3, life: 18 + i * 3, color: '#b8ffc8', size: 1, add: true, drag: 1 }); } break; }
+      case 'moonUp': P({ x: e.x, y: e.y, ring: true, life: 18, size: 6, color: '#d8c8ff', grow: 1.2 }); break;
       case 'blast': P({ x: e.x, y: e.y, ring: true, life: 16, size: (e.r || 30) * 0.5, color: e.el === 'frost' ? '#9fe8ff' : e.el === 'bomb' ? '#ffb070' : '#ff8a3a', grow: 1.6 }); burst(e.x, e.y, 16, e.el === 'frost' ? '#dff8ff' : '#ffb060', 3, 22, 3, true); break;
       case 'pop': burst(e.x, e.y, 4, '#ddd', 1.4, 10, 2); break;
       case 'revive': burst(e.x, e.y, 30, '#fff0c0', 3, 40, 2, true); break;

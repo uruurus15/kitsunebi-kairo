@@ -30,7 +30,7 @@ export function newRun(meta = {}, seed = 1) {
       spT: 0, spCd: 0, spId: 0, castN: 2 + lv('cast'), castMax: 2 + lv('cast'), castCd: 0,
       shield: false, revive: lv('revive'), dmgMul: 1 + 0.08 * lv('atk'), stones: 0, moving: false,
     },
-    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0 }, boonLog: [],
+    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0, moon: 0 }, boonLog: [],
     gold: 0, bells: 0, kills: 0, roomsCleared: 0,
     enemies: [], bullets: [], shots: [], zones: [], warns: [], picks: [], nums: [], later: [],
     room: null, pend: null, over: null, uid: 1, banner: null,
@@ -200,6 +200,7 @@ function roomCleared(s) {
   const r = s.room;
   r.cleared = true;
   s.bullets = []; s.warns = [];
+  if (s.pas.moon && s.p.hp < s.p.maxHp) { const h = Math.round(8 * s.pas.moon); s.p.hp = Math.min(s.p.maxHp, s.p.hp + h); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+' + h, t: 0, c: '#b8ffc8' }); fx(s, 'moonUp', { x: s.p.x, y: s.p.y }); }
   if (r.kind === 'combat') {
     s.bells += 1;
     const spot = rewardSpot(s);
@@ -288,7 +289,7 @@ function updatePlayer(s, inp, P, aim) {
     p.castN--;
     const b = s.boons.cast, el = b ? SPIRITS[b.spirit].elem : null;
     const big = el === 'guard';
-    s.shots.push({ x: p.x + Math.cos(p.face) * 8, y: p.y + Math.sin(p.face) * 8, vx: Math.cos(p.face) * 4.4, vy: Math.sin(p.face) * 4.4, r: big ? 7 : 4, dmg: 26 * (big ? 1 + 0.5 * rk(b) : 1), life: 80, el });
+    s.shots.push({ x: p.x + Math.cos(p.face) * 8, y: p.y + Math.sin(p.face) * 8, vx: Math.cos(p.face) * 4.4, vy: Math.sin(p.face) * 4.4, r: big ? 7 : 4, dmg: 26 * (big ? 1 + 0.5 * rk(b) : el === 'moon' ? 1 + 0.2 * rk(b) : 1), life: 80, el });
     snd(s, 'cast');
   }
 }
@@ -315,8 +316,9 @@ function swingHits(s) {
     let dmg = base;
     const b = s.boons.atk, el = b && SPIRITS[b.spirit].elem;
     if (el === 'guard') dmg *= 1 + 0.3 * rk(b);
+    if (el === 'moon') dmg *= 1 + 0.2 * rk(b);
     hit(s, e, dmg, 'atk', el === 'guard' ? 3.2 : 1.6);
-    if (e.dead) continue;
+    if (e.dead) { if (el === 'moon') moonHeal(s, e, 3 * rk(b)); continue; }
     if (el === 'fire') burn(e, 4 * rk(b));
     if (el === 'frost') frost(e, rk(b));
     if (el === 'thunder') chain(s, e, 1 + Math.floor(rk(b)), 6 * rk(b));
@@ -332,11 +334,14 @@ function specialHits(s) {
   if (el === 'fire') dmg *= 1.2;
   if (el === 'frost') dmg *= 1 + 0.15 * rk(b);
   if (el === 'guard') dmg *= 1 + 0.45 * rk(b);
+  if (el === 'moon') dmg *= 1 + 0.2 * rk(b);
   fx(s, 'spin', { x: p.x, y: p.y, el });
+  let moonN = 0;
   for (const e of s.enemies) {
     if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
     if (dist(p, e) - e.r > R) continue;
     hit(s, e, dmg, 'sp', 3.4);
+    if (el === 'moon' && moonN < 5) { moonN++; moonHeal(s, e, rk(b)); }
     if (e.dead) continue;
     if (el === 'fire') burn(e, 6 * rk(b));
     if (el === 'frost') frost(e, rk(b));
@@ -364,6 +369,14 @@ function dashEnd(s) {
     fx(s, 'nova', { x: p.x, y: p.y }); snd(s, 'frost');
   }
   if (el === 'guard') { p.shield = true; }
+  if (el === 'moon') { p.moonUntil = s.f + 90; p.moonK = 0.3 * rk(b); fx(s, 'moonUp', { x: p.x, y: p.y }); snd(s, 'boon'); }
+}
+function moonHeal(s, e, v) {
+  const p = s.p, h = Math.max(1, Math.round(v));
+  if (p.hp >= p.maxHp) return;
+  p.hp = Math.min(p.maxHp, p.hp + h);
+  s.nums.push({ x: p.x, y: p.y - 14, v: '+' + h, t: 0, c: '#b8ffc8' });
+  fx(s, 'moonHeal', { x: e.x, y: e.y, x2: p.x, y2: p.y });
 }
 
 function burn(e, dps) { e.burn = 180; e.burnDps = Math.max(e.burnDps, dps); }
@@ -387,6 +400,7 @@ export function dmgMul(s, e) {
   let m = s.p.dmgMul * (1 + 0.1 * s.p.stones);
   if (e.burn > 0 && s.pas.fire) m *= 1 + 0.25 * s.pas.fire;
   if (e.frost > 0) m *= 1 + e.frostK;
+  if (s.p.moonUntil > s.f) m *= 1 + (s.p.moonK || 0);
   return m;
 }
 
@@ -511,6 +525,7 @@ function updateShots(s) {
     let end = --q.life <= 0 || blocked(s, q.x, q.y, 2);
     if (!end) for (const e of s.enemies) {
       if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
+      if (q.el === 'moon') { if (!q.hitSet) q.hitSet = new Set(); if (q.hitSet.has(e)) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { q.hitSet.add(e); hit(s, e, q.dmg, 'cast', 2.5); q.target = e; fx(s, 'castPop', { x: e.x, y: e.y, el: 'moon' }); } continue; }
       if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { hit(s, e, q.dmg, 'cast', 2.5); end = true; q.target = e; break; }
     }
     if (end) { q.dead = true; castBurst(s, q); }
