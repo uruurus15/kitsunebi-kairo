@@ -48,7 +48,7 @@ function enterRoom(s, door) {
   const A = AREAS[s.area];
   const lay = door.kind === 'combat' ? pick(s, LAYOUTS) : [];
   s.room = {
-    kind: door.kind, reward: door.reward, spirit: door.spirit, theme: A.theme, trial: !!door.trial,
+    kind: door.kind, reward: door.reward, spirit: door.spirit, theme: A.theme, trial: !!door.trial, horde: !!door.horde,
     obs: lay.map(([x, y, w, h]) => ({ x, y, w, h, kind: pick(s, [0, 1, 2]) })),
     waves: [], wave: 0, waveT: 0, cleared: false, doors: [], open: false, rewardTaken: false, t: 0, shop: [],
   };
@@ -58,7 +58,8 @@ function enterRoom(s, door) {
   if (door.kind === 'combat') {
     const budget = A.budget[s.roomNo] * (1 + 0.04 * s.roomNo) * (door.trial ? 1.45 : 1);
     if (door.trial) fx(s, 'toast', { text: '試しの鳥居: 妖が多い。祓えば上等のお守り' });
-    s.room.waves = planWaves(s, budget);
+    s.room.waves = door.horde ? planHorde(s) : planWaves(s, budget);
+    if (door.horde) { s.hordes = (s.hordes || 0) + 1; fx(s, 'toast', { text: '百鬼夜行: 妖の群れが押し寄せる。祓うほど銭が落ちる' }); }
   } else if (door.kind === 'shop') {
     s.room.shop = [
       { x: 150, y: 132, item: 'heal', price: 40, sold: false },
@@ -74,6 +75,18 @@ function enterRoom(s, door) {
   s.banner = { area: A.name, room: s.roomNo, kind: door.kind, t: 120 };
 }
 
+// 百鬼夜行: 弱い妖の群れが4波、1波に9〜11匹（次の波は残り3匹で来る）
+function planHorde(s) {
+  const A = AREAS[s.area], weak = A.enemies.filter(id => ENEMIES[id].cost <= 1.5), mid = A.enemies.filter(id => ENEMIES[id].cost === 2);
+  const waves = [];
+  for (let w = 0; w < 4; w++) {
+    const list = []; const n = 9 + Math.floor(rnd(s) * 3) + Math.min(2, s.area);
+    for (let i = 0; i < n; i++) list.push(pick(s, weak.length ? weak : A.enemies));
+    if (mid.length && w >= 1) list.push(pick(s, mid));
+    waves.push(list);
+  }
+  return waves;
+}
 function planWaves(s, budget) {
   const A = AREAS[s.area];
   const nW = budget >= 12 ? 3 : 2, waves = [];
@@ -143,8 +156,11 @@ function openDoors(s) {
     const sa = pickSpirit(s); let sb = pickSpirit(s); guard = 0;
     while (a === 'boon' && b === 'boon' && sb === sa && guard++ < 10) sb = pickSpirit(s);
     r.doors = [{ x: DOOR_X2[0], kind: 'combat', reward: a, spirit: sa }, { x: DOOR_X2[1], kind: 'combat', reward: b, spirit: sb }];
+    // 百鬼夜行: 3部屋目から、ときどき試しでない方の鳥居が群れの部屋になる
+    if (s.roomNo >= 2 && rnd(s) < 0.2) { const d = r.doors[rnd(s) < 0.5 ? 0 : 1]; d.horde = true; }
     // 試しの鳥居: ときどき片方がお守りの試しになる
     if (s.roomNo >= 1 && rnd(s) < TRIAL_P) { const d = r.doors[rnd(s) < 0.5 ? 0 : 1]; d.reward = 'boon'; d.trial = true; if (d.spirit === r.doors[0].spirit && d === r.doors[1] && r.doors[0].reward === 'boon') d.spirit = pickSpirit(s); }
+    for (const d of r.doors) if (d.trial) d.horde = false;
   } else if (r.kind === 'combat') r.doors = [{ x: 240, kind: 'shop' }];
   else if (r.kind === 'shop') r.doors = [{ x: 240, kind: 'boss' }];
   else if (r.kind === 'boss') {
@@ -170,8 +186,9 @@ export function step(s, input, aim) {
   if (r.kind === 'combat' && !r.cleared) {
     r.waveT++;
     const alive = s.enemies.filter(e => !e.dead).length;
-    if (r.wave < r.waves.length && (r.wave === 0 && r.t > 30 || alive <= 1 || r.waveT > 60 * 22)) {
-      for (const id of r.waves[r.wave]) spawnEnemy(s, id);
+    if (r.wave < r.waves.length && (r.wave === 0 && r.t > 30 || alive <= (r.horde ? 3 : 1) || r.waveT > 60 * (r.horde ? 14 : 22))) {
+      for (const id of r.waves[r.wave]) { const e = spawnEnemy(s, id); if (r.horde && e) { e.gold = e.gold * 2 + 1; e.hp = e.maxHp = Math.round(e.maxHp * 0.8); } }
+      if (r.horde && r.wave > 0) { fx(s, 'toast', { text: `百鬼夜行 ${r.wave + 1} / ${r.waves.length}` }); s.shake = Math.max(s.shake, 5); }
       r.wave++; r.waveT = 0; snd(s, 'spawn');
     }
     if (r.wave >= r.waves.length && alive === 0 && r.t > 60) roomCleared(s);
