@@ -1,7 +1,7 @@
 // main.js — 画面の切り替え・ループ・保存
 import { VW, VH } from './core.js';
 import { newRun, step, chooseBoon, summary, AREAS, ROOMS_PER_AREA } from './sim.js';
-import { SPIRITS, SLOT_NAME, RARITY, BOSSES, META, REWARD_NAME, boonText } from './data.js';
+import { SPIRITS, SLOT_NAME, RARITY, BOSSES, META, REWARD_NAME, boonText, VOWS, vowMul } from './data.js';
 import { createRenderer } from './render.js';
 import { readInput, readAim, onKey, bindMouse } from './input.js';
 import * as audio from './audio.js';
@@ -19,7 +19,7 @@ let backdrop = newRun({}, 7);
 let autoBot = null; // 検証用（window.__kb.bot に関数を入れると自動で動く）
 
 function loadSave() {
-  const def = { bells: 0, lv: {}, runs: 0, wins: 0, best: null };
+  const def = { bells: 0, lv: {}, runs: 0, wins: 0, best: null, vows: {} };
   try { return Object.assign(def, JSON.parse(localStorage.getItem('kitsunebi.save') || '{}')); } catch (e) { return def; }
 }
 function writeSave() { try { localStorage.setItem('kitsunebi.save', JSON.stringify(save)); } catch (e) { /* 無視 */ } }
@@ -65,7 +65,7 @@ $('ver').textContent = 'v' + VERSION;
 
 function updateTitle() {
   const b = save.best;
-  $('title-info').innerHTML = `手持ちの鈴 <b>${save.bells}</b>` + (save.runs ? `　挑戦 ${save.runs} 回・踏破 ${save.wins} 回` : '') + (b ? `<br>いちばん奥：${AREAS[b.area].name} ${b.roomNo + 1}部屋目` : '');
+  $('title-info').innerHTML = `手持ちの鈴 <b>${save.bells}</b>` + (save.runs ? `　挑戦 ${save.runs} 回・踏破 ${save.wins} 回` : '') + (vowMul(save.vows) > 1 ? `<br>誓い ${VOWS.filter(v => save.vows[v.id]).length} つ（鈴 ×${vowMul(save.vows).toFixed(2)}）` : '') + (b ? `<br>いちばん奥：${AREAS[b.area].name} ${b.roomNo + 1}部屋目` : '');
 }
 
 // ---------- 祠（ずっと残る強化） ----------
@@ -90,12 +90,23 @@ function renderShrine() {
     });
     row.appendChild(b); box.appendChild(row);
   }
+  // 誓い
+  const vb = $('vow-list'); vb.innerHTML = '';
+  for (const v of VOWS) {
+    const on = !!save.vows[v.id];
+    const row = document.createElement('div'); row.className = 'up vow' + (on ? ' on' : '');
+    row.innerHTML = `<div class="nm">${v.name}</div><div class="ds">${v.desc}・持ち帰る鈴 +${Math.round(v.bonus * 100)}%</div>`;
+    const b = document.createElement('button'); b.textContent = on ? '誓っている' : '誓う';
+    b.addEventListener('click', () => { audio.unlock(); save.vows[v.id] = !on; writeSave(); audio.play(on ? 'door' : 'boon'); renderShrine(); });
+    row.appendChild(b); vb.appendChild(row);
+  }
+  $('vow-mul').textContent = '鈴 ×' + vowMul(save.vows).toFixed(2);
 }
 
 // ---------- 挑戦 ----------
 function startRun() {
   audio.unlock();
-  s = newRun(save.lv, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  s = newRun(Object.assign({}, save.lv, { vows: save.vows }), (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   lastBanner = null; lastBoss = null; boonShown = null; finished = false; acc = 0;
   R.resetRoom(s);
   show('play');
@@ -106,7 +117,8 @@ function endRun() {
   finished = true;
   const sm = summary(s);
   save.runs++; if (s.over === 'win') save.wins++;
-  save.bells += s.bells;
+  const vm = vowMul(s.vows), vowBonus = Math.round(s.bells * (vm - 1));
+  save.bells += s.bells + vowBonus;
   const deep = s.over === 'win' ? 99 : s.area * 10 + s.roomNo;
   const prev = save.best ? (save.best.win ? 99 : save.best.area * 10 + save.best.roomNo) : -1;
   let rec = false;
@@ -123,7 +135,7 @@ function endRun() {
       <tr><th>お守り</th><td>${sm.boons} 個</td></tr>
       <tr><th>かかった時間</th><td>${m}分${String(sec).padStart(2, '0')}秒</td></tr>
     </table>
-    <div class="reward">鈴 <b>+${s.bells}</b>（手持ち ${save.bells}）<br><small>鈴は祠に納めると、ずっと強くなれます</small></div>
+    <div class="reward">鈴 <b>+${s.bells + vowBonus}</b>${vowBonus ? `（うち誓いの上乗せ +${vowBonus}）` : ''}（手持ち ${save.bells}）<br><small>鈴は祠に納めると、ずっと強くなれます</small></div>
     ${rec ? '<div class="newrec">いちばん奥まで進んだ！</div>' : ''}`;
   setTimeout(() => { if (finished && mode === 'play') show('result'); }, s.over === 'win' ? 1600 : 1100);
 }

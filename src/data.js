@@ -87,4 +87,12 @@ export const META = [
   { id: 'start', name: '旅立ちのお守り', desc: '最初にお守りを1つ選べる', costs: [100] },
 ];
 
+// 誓い: 妖を強くするかわりに、持ち帰る鈴が増える
+export const VOWS = [
+  { id: 'tough', name: '堅き妖の誓い', desc: '妖の体力 +35%', bonus: 0.3 },
+  { id: 'fierce', name: '荒ぶる妖の誓い', desc: '妖の攻撃 +40%', bonus: 0.3 },
+  { id: 'swift', name: '疾き妖の誓い', desc: '妖の動きと弾が 20% 速い', bonus: 0.25 },
+];
+export const vowMul = vows => 1 + VOWS.reduce((a, v) => a + (vows && vows[v.id] ? v.bonus : 0), 0);
+
 export const REWARD_NAME = { boon: 'お守り', gold: '銭', heal: '回復の団子', stone: '力の石', bells: '鈴' };

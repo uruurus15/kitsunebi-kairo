@@ -11,6 +11,7 @@ const METAS = {
   '強化なし': {},
   '強化そこそこ': { hp: 2, atk: 2, cast: 1, revive: 1 },
   '強化いっぱい': { hp: 4, atk: 4, cast: 1, dash: 1, revive: 2, start: 1 },
+  '強化いっぱい・誓い3つ': { hp: 4, atk: 4, cast: 1, dash: 1, revive: 2, start: 1, vows: { tough: true, fierce: true, swift: true } },
 };
 for (const [label, meta] of Object.entries(METAS)) {
   let wins = 0, roomsSum = 0, areaReach = [0, 0, 0], bossDeaths = 0, timeSum = 0, bells = 0;

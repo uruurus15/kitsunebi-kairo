@@ -85,3 +85,10 @@ button { font: inherit; }
 .newrec { color: #ffe070; margin-top: 0.4em; }
 .reward { margin-top: 0.7em; padding: 0.5em 1em; border: 1px solid #ffb070; border-radius: 6px; background: rgba(80,36,20,0.5); font-size: 1.1em; line-height: 1.6; }
 .reward b { color: #fff2b0; font-size: 1.2em; }
+
+#vow-list { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5em; width: 90%; }
+.vowh { margin: 0.7em 0 0.3em; }
+.up.vow { border-color: #4a2a5a; }
+.up.vow.on { background: rgba(70,24,80,0.9); border-color: #c080ff; box-shadow: 0 0 10px rgba(180,100,255,0.35); }
+.up.vow .nm { font-size: 1em; }
+.up.vow button { font-size: 1em; padding: 0.3em 0.8em; }

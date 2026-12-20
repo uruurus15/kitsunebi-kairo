@@ -22,7 +22,7 @@ export function newRun(meta = {}, seed = 1) {
   const maxHp = 60 + 10 * lv('hp');
   const s = {
     seed: seed >>> 0 || 1, fx: [], f: 0, timeF: 0, prevIn: 0, hitstop: 0, shake: 0,
-    area: 0, roomNo: 0, meta: Object.assign({}, meta),
+    area: 0, roomNo: 0, meta: Object.assign({}, meta), vows: Object.assign({}, meta.vows || {}),
     p: {
       x: 240, y: 232, r: 6, face: -Math.PI / 2, hp: maxHp, maxHp, inv: 0, hurtT: 0, kx: 0, ky: 0,
       dashT: 0, dashAng: 0, dashN: 1 + lv('dash'), dashMax: 1 + lv('dash'), dashCd: 0,
@@ -103,8 +103,9 @@ function freeSpot(s, r, far, tries = 60) {
 function spawnEnemy(s, id, at, delay = 50) {
   const d = ENEMIES[id], A = AREAS[s.area];
   const pos = at || freeSpot(s, d.r, 95);
+  const vh = s.vows.tough ? 1.35 : 1, vd = 1, vs = s.vows.swift ? 1.2 : 1;
   const e = {
-    uid: s.uid++, id, x: pos.x, y: pos.y, r: d.r, hp: Math.round(d.hp * A.hpMul), maxHp: Math.round(d.hp * A.hpMul), spd: d.speed, dmg: Math.round(d.dmg * A.dmgMul),
+    uid: s.uid++, id, x: pos.x, y: pos.y, r: d.r, hp: Math.round(d.hp * A.hpMul * vh), maxHp: Math.round(d.hp * A.hpMul * vh), spd: d.speed * vs, dmg: Math.round(d.dmg * A.dmgMul * vd),
     ai: d.ai, t: rint(s, 0, 60), state: 'idle', spawnT: delay, flash: 0, kx: 0, ky: 0, burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: !!d.heavy, gold: d.gold,
   };
   // 金色の妖: 部屋にひとりまで。体力が多く、倒すと銭・鈴・団子を落とす
@@ -119,7 +120,7 @@ function spawnEnemy(s, id, at, delay = 50) {
 function spawnBoss(s) {
   const id = AREAS[s.area].boss, d = BOSSES[id];
   const e = {
-    uid: s.uid++, id, isBoss: true, x: 240, y: 100, r: d.r, hp: d.hp, maxHp: d.hp, spd: 0, dmg: d.dmg, ai: id, t: 60, state: 'idle', spawnT: 60, flash: 0, kx: 0, ky: 0,
+    uid: s.uid++, id, isBoss: true, x: 240, y: 100, r: d.r, hp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), maxHp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), spd: 0, dmg: d.dmg, ai: id, t: 60, state: 'idle', spawnT: 60, flash: 0, kx: 0, ky: 0,
     burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: true, gold: 0, alpha: 1, phase: 1,
   };
   s.enemies.push(e);
@@ -439,7 +440,7 @@ export function hurtPlayer(s, dmg, sx, sy) {
   if (p.inv > 0 || p.dashT > 0 || s.over) return false;
   if (p.shield) { p.shield = false; p.inv = 30; fx(s, 'shield', { x: p.x, y: p.y }); snd(s, 'clang'); return false; }
   const red = Math.min(0.5, 0.12 * s.pas.frost);
-  const d = Math.max(1, Math.round(dmg * (1 - red)));
+  const d = Math.max(1, Math.round(dmg * (1 - red) * (s.vows.fierce ? 1.4 : 1)));
   p.hp -= d; p.inv = 54; p.hurtT = 12;
   const a = Math.atan2(p.y - sy, p.x - sx); p.kx = Math.cos(a) * 3; p.ky = Math.sin(a) * 3;
   s.shake = 10; s.hitstop = 6;
@@ -560,6 +561,7 @@ function updateBullets(s) {
   s.bullets = s.bullets.filter(q => !q.dead);
 }
 function bullet(s, x, y, ang, sp, o = {}) {
+  if (s.vows.swift) sp *= 1.2;
   s.bullets.push(Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 3, dmg: 7, life: 300, kind: 'orb' }, o));
 }
 
