@@ -14,13 +14,14 @@ export const ENEMIES = {
 
 export const BOSSES = {
   tengu: { name: '大天狗', sub: '竹林の参道の主', hp: 520, r: 13, dmg: 10 },
+  gama: { name: '大ガマ', sub: '竹林の沼の主', hp: 760, r: 15, dmg: 13 },
   gasha: { name: 'がしゃ髑髏', sub: '夜の墓所の主', hp: 1000, r: 22, dmg: 14, heavy: true },
   priest: { name: '宵闇の宮司', sub: '本殿の奥にいるもの', hp: 1350, r: 10, dmg: 12 },
   yoko: { name: '月下の妖狐', sub: '奥の院に棲むもの', hp: 2600, r: 12, dmg: 17 },
 };
 
 export const AREAS = [
-  { name: '竹林の参道', theme: 'bamboo', enemies: ['wisp', 'boar', 'kasa', 'lantern', 'bomber'], boss: 'tengu', budget: [5, 7, 8, 10, 11], hpMul: 1, dmgMul: 1 },
+  { name: '竹林の参道', theme: 'bamboo', enemies: ['wisp', 'boar', 'kasa', 'lantern', 'bomber'], boss: 'tengu', alt: 'gama', budget: [5, 7, 8, 10, 11], hpMul: 1, dmgMul: 1 },
   { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner', 'kama', 'wari'], boss: 'gasha', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
   { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp', 'kama', 'wari'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
   { name: '奥の院', theme: 'moon', deep: true, enemies: ['kama', 'samurai', 'bomber', 'summoner', 'kasa', 'boar', 'wisp', 'lantern', 'wari'], boss: 'yoko', budget: [19, 21, 23, 25, 27], hpMul: 3.4, dmgMul: 2.4 },

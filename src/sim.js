@@ -118,7 +118,10 @@ function spawnEnemy(s, id, at, delay = 50) {
 }
 
 function spawnBoss(s) {
-  const id = AREAS[s.area].boss, d = BOSSES[id];
+  const A = AREAS[s.area];
+  let id = A.boss;
+  if (A.alt) { if (s.altBoss == null) s.altBoss = rnd(s) < 0.5; if (s.altBoss) id = A.alt; }
+  const d = BOSSES[id];
   const e = {
     uid: s.uid++, id, isBoss: true, x: 240, y: 100, r: d.r, hp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), maxHp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), spd: 0, dmg: d.dmg, ai: id, t: 60, state: 'idle', spawnT: 60, flash: 0, kx: 0, ky: 0,
     burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: true, gold: 0, alpha: 1, phase: 1,
@@ -794,6 +797,59 @@ const BOSS_AI = {
       case 'ring':
         if (e.t % 26 === 1) { const off = e.k * 0.2; for (let i = 0; i < 16; i++) bullet(s, e.x, e.y, off + i * Math.PI / 8, 1.6, { dmg: 8, kind: 'feather', r: 3 }); snd(s, 'shoot'); e.k++; }
         if (e.k >= 2) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
+  gama(s, e, d, a, slow) {
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
+    if (e.state !== 'air' && d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle': {
+        e.alpha = 1; e.z = 0;
+        if (d > 30) moveToward(s, e, p.x, p.y, (ph2 ? 1.05 : 0.85) * slow);
+        if (d < 44 && e.t > 14 && !e.lickCd) { e.state = 'lick'; e.t = 0; e.lickCd = 90; warn(s, { kind: 'arc', x: e.x, y: e.y, r: 46, ang: a, half: 0.9, t: 16, dmg: e.dmg, snd: 'slash' }); break; }
+        if (e.lickCd) e.lickCd--;
+        if (e.t > (ph3 ? 26 : ph2 ? 36 : 48)) {
+          const r = rnd(s); e.t = 0;
+          if (ph3 && r < 0.25) e.state = 'rain';
+          else if (r < 0.42) e.state = 'hopAim';
+          else if (r < 0.72) e.state = 'tongueAim';
+          else { e.state = 'spit'; e.k = 0; }
+        }
+        break;
+      }
+      case 'hopAim': { // 飛び上がって、狙った所に落ちる
+        e.tx = clamp(p.x, RX0 + 30, RX1 - 30); e.ty = clamp(p.y, RY0 + 30, RY1 - 20); e.hx = e.x; e.hy = e.y;
+        const n = ph2 ? 14 : 10, tx = e.tx, ty = e.ty;
+        warn(s, { kind: 'circle', x: tx, y: ty, r: 34, t: 46, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 10; for (let i = 0; i < n; i++) bullet(s, tx, ty, i * Math.PI * 2 / n + rnd(s) * 0.2, 1.9, { dmg: 8, kind: 'bubble', r: 5 }); } });
+        e.state = 'air'; e.t = 0; snd(s, 'rush');
+        break;
+      }
+      case 'air': {
+        const k = Math.min(1, e.t / 46);
+        e.x = e.hx + (e.tx - e.hx) * k; e.y = e.hy + (e.ty - e.hy) * k; e.z = Math.sin(k * Math.PI) * 42; e.alpha = 0.45;
+        if (e.t >= 46) { e.z = 0; e.alpha = 1; if (ph2 && !e.again) { e.again = true; e.state = 'hopAim'; } else { e.again = false; e.state = 'idle'; e.t = ph3 ? 20 : 0; } }
+        break;
+      }
+      case 'tongueAim': // 舌をのばす（線の予告のあと）
+        if (e.t === 1) { e.ang = a; const L = 190; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(a) * L, y2: e.y + Math.sin(a) * L, w: 20, t: 26, dmg: e.dmg, snd: 'slash' }); if (ph2) { const b2 = a + (rnd(s) < 0.5 ? -0.5 : 0.5); s.later.push({ t: 22, f: () => { if (!e.dead) { e.ang2 = b2; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(b2) * L, y2: e.y + Math.sin(b2) * L, w: 16, t: 26, dmg: e.dmg, snd: 'slash' }); } } }); } }
+        if (e.t > (ph2 ? 62 : 44)) { e.state = 'idle'; e.t = 0; e.ang2 = null; }
+        break;
+      case 'lick':
+        if (e.t > 24) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'spit':
+        if (e.t % 16 === 1) { const n = ph2 ? 4 : 3; for (let i = 0; i < n; i++) bullet(s, e.x, e.y, a + (i - (n - 1) / 2) * 0.3, 1.5, { dmg: 9, kind: 'bubble', r: 6, home: 0.03, life: 300 }); snd(s, 'shoot'); e.k++; }
+        if (e.k >= 5) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'rain': // 怒り: まん中で鳴いて、あちこちに雨粒を落とす
+        moveToward(s, e, 240, 130, 1.6);
+        if (e.t % 9 === 0) warn(s, { kind: 'circle', x: RX0 + 20 + rnd(s) * (RX1 - RX0 - 40), y: RY0 + 20 + rnd(s) * (RY1 - RY0 - 40), r: 16, t: 40, dmg: 8 });
+        if (e.t % 30 === 0) snd(s, 'wind');
+        if (e.t > 120) { e.state = 'idle'; e.t = 0; }
         break;
     }
   },

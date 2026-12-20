@@ -396,6 +396,22 @@ export function createRenderer(canvas) {
         if (e.state === 'swoopAim') { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(X, Y - 4, 16 + Math.sin(frame * 0.6) * 2, 0, 6.28); ctx.stroke(); }
         break;
       }
+      case 'gama': { // 大ガマ
+        const z = e.z || 0, Yz = Y - z;
+        if (z > 1) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(X, Y + 10, 16 - z * 0.15, 5, 0, 0, 6.28); ctx.fill(); }
+        const pulse = Math.sin(frame * 0.12) * 1.2, rage = e.phase === 3;
+        ctx.fillStyle = C(rage ? '#6a7a2a' : '#5a8a3a'); ctx.beginPath(); ctx.ellipse(X, Yz + 2, 17 + pulse * 0.3, 12, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('#d8d0a0'); ctx.beginPath(); ctx.ellipse(X, Yz + 6, 11, 6 + pulse * 0.5, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('#3a6a2a'); for (const [dx, dy] of [[-9, -3], [7, -5], [-3, 2], [11, 1]]) { ctx.beginPath(); ctx.arc(X + dx, Yz + dy, 1.6, 0, 6.28); ctx.fill(); }
+        ctx.fillStyle = C('#4a7a2a'); ctx.fillRect(X - 19, Yz + 8, 7, 4); ctx.fillRect(X + 12, Yz + 8, 7, 4);
+        ctx.fillStyle = C('#e8e070'); ctx.beginPath(); ctx.arc(X - 7, Yz - 9, 4, 0, 6.28); ctx.arc(X + 7, Yz - 9, 4, 0, 6.28); ctx.fill();
+        ctx.fillStyle = rage ? '#ff3020' : '#1a1a10'; ctx.fillRect(X - 8, Yz - 10, 2, 3); ctx.fillRect(X + 6, Yz - 10, 2, 3);
+        ctx.strokeStyle = C('#2a3a1a'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X - 9, Yz - 1); ctx.quadraticCurveTo(X, Yz + 2, X + 9, Yz - 1); ctx.stroke();
+        if (e.state === 'tongueAim' && e.t > 24) { // 舌
+          for (const ang of [e.ang, e.ang2]) { if (ang == null) continue; const L = 190 * Math.min(1, (e.t - 24) / 4); ctx.strokeStyle = '#e86a7a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X, Yz); ctx.lineTo(X + Math.cos(ang) * L, Yz + Math.sin(ang) * L); ctx.stroke(); ctx.fillStyle = '#ff8a9a'; ctx.beginPath(); ctx.arc(X + Math.cos(ang) * L, Yz + Math.sin(ang) * L, 4, 0, 6.28); ctx.fill(); }
+        }
+        break;
+      }
       case 'gasha': {
         ctx.fillStyle = C('#d8d4c8'); ctx.beginPath(); ctx.arc(X, Y - 10, 16, 0, 6.28); ctx.fill();
         ctx.fillStyle = C('#bab6aa'); ctx.fillRect(X - 10, Y + 2, 20, 10);
@@ -459,7 +475,7 @@ export function createRenderer(canvas) {
     P({ x: q.x, y: q.y, life: 10, color: col, size: 2, add: true });
   }
   function drawBullet(q) {
-    const col = q.kind === 'feather' ? '#f0f0f0' : q.kind === 'gust' ? 'rgba(200,240,255,0.7)' : q.kind === 'dark' ? '#b070ff' : q.kind === 'fox' ? '#70c8ff' : q.kind === 'ring' ? '#ffb060' : '#ff7070';
+    const col = q.kind === 'bubble' ? 'rgba(150,220,120,0.85)' : q.kind === 'feather' ? '#f0f0f0' : q.kind === 'gust' ? 'rgba(200,240,255,0.7)' : q.kind === 'dark' ? '#b070ff' : q.kind === 'fox' ? '#70c8ff' : q.kind === 'ring' ? '#ffb060' : '#ff7070';
     if (q.kind === 'gust') { ctx.strokeStyle = col; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r - i * 3, frame * 0.3 + i, frame * 0.3 + i + 4); ctx.stroke(); } return; }
     if (q.kind === 'feather') { const a = Math.atan2(q.vy, q.vx); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x - Math.cos(a) * 4, q.y - Math.sin(a) * 4); ctx.lineTo(q.x + Math.cos(a) * 3, q.y + Math.sin(a) * 3); ctx.stroke(); return; }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 1, 0, 6.28); ctx.fill();
