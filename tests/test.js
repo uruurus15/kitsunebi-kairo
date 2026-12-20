@@ -42,4 +42,5 @@ for (const [label, meta] of Object.entries(METAS)) {
   console.log('   倒れた場所', Object.entries(deathAt).sort().map(([k, v]) => `${k}:${v}`).join(' '));
 }
 console.log(ng ? `\n${ng} NG` : '\nall OK');
-process.exit(ng ? 1 : 0);
+await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
+process.exit(ng || process.exitCode ? 1 : 0);
