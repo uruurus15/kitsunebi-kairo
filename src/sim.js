@@ -435,6 +435,7 @@ function killEnemy(s, e) {
   snd(s, e.isBoss ? 'bossdie' : 'kill');
   if (e.isBoss) { s.bullets = []; s.warns = []; s.later = []; for (const o of s.enemies) if (!o.isBoss && !o.dead) { o.dead = true; o.gone = true; } s.shake = 24; s.hitstop = 18; return; }
   for (let i = 0; i < e.gold; i++) s.picks.push({ kind: 'coin', x: e.x + (rnd(s) - 0.5) * 10, y: e.y + (rnd(s) - 0.5) * 10, r: 4, t: 0, vx: (rnd(s) - 0.5) * 2, vy: (rnd(s) - 0.5) * 2 });
+  if (ENEMIES[e.id].split) { for (let i = 0; i < 2; i++) { const a = rnd(s) * Math.PI * 2; spawnEnemy(s, ENEMIES[e.id].split, { x: clamp(e.x + Math.cos(a) * 10, RX0 + 10, RX1 - 10), y: clamp(e.y + Math.sin(a) * 10, RY0 + 10, RY1 - 10) }, 12); } fx(s, 'split', { x: e.x, y: e.y }); }
   if (e.id === 'bomber' && e.state === 'fuse') explode(s, e.x, e.y, 30, Math.round(e.dmg * 0.6));
   if (e.elite) {
     s.elites = (s.elites || 0) + 1; s.bells += 2; s.hitstop = Math.max(s.hitstop, 10); s.shake = Math.max(s.shake, 10);

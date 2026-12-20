@@ -11,7 +11,7 @@ const TH = {
 function hash(x, y, k = 0) { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
 const ELEM_COL = { fire: '#ff8a3a', thunder: '#ffe066', frost: '#9fe8ff', guard: '#e8c890', moon: '#d8c8ff' };
-const ENEMY_COL = { wisp: '#7ad0ff', boar: '#7a5a8a', kasa: '#c84a4a', lantern: '#8a8a90', samurai: '#3a3a4a', bomber: '#3a3a3a', summoner: '#6a4a8a' };
+const ENEMY_COL = { wari: '#b89aff', wisp: '#7ad0ff', boar: '#7a5a8a', kasa: '#c84a4a', lantern: '#8a8a90', samurai: '#3a3a4a', bomber: '#3a3a3a', summoner: '#6a4a8a' };
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -74,6 +74,7 @@ export function createRenderer(canvas) {
     switch (e.t) {
       case 'after': P({ x: e.x, y: e.y, life: 12, kind: 'ghost', face: p.face }); break;
       case 'hit': burst(e.x, e.y, 5, '#fff', 2.2, 12, 2); P({ x: e.x, y: e.y, ring: true, life: 8, size: 3, color: '#fff' }); break;
+      case 'split': burst(e.x, e.y, 16, '#b89aff', 2.4, 24, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 5, color: '#d8c8ff', add: true }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
       case 'bossdie': for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
@@ -313,6 +314,14 @@ export function createRenderer(canvas) {
         ctx.fillStyle = C('rgba(90,170,255,0.5)'); ctx.beginPath(); ctx.moveTo(X - 4, Y); ctx.quadraticCurveTo(X - Math.cos(face) * 12, Y - 8 - Math.sin(frame * 0.3) * 2, X + 4, Y); ctx.fill();
         ctx.fillStyle = C('#9ad8ff'); ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.28); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillRect(X - 2, Y - 2, 2, 2);
+        break;
+      }
+      case 'wari': { // 分かれ火: ふたつの火がくっついた大きな火
+        const w = Math.sin(frame * 0.15 + e.uid) * 1.2;
+        ctx.fillStyle = C('rgba(150,110,255,0.45)'); ctx.beginPath(); ctx.moveTo(X - 7, Y + 2); ctx.quadraticCurveTo(X, Y - 20 - w * 2, X + 7, Y + 2); ctx.fill();
+        ctx.fillStyle = C('#b89aff'); ctx.beginPath(); ctx.arc(X - 3 - w * 0.5, Y, 5.5, 0, 6.28); ctx.arc(X + 3 + w * 0.5, Y, 5.5, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('#e8dcff'); ctx.fillRect(X - 5, Y - 2, 2, 2); ctx.fillRect(X + 3, Y - 2, 2, 2);
+        ctx.strokeStyle = 'rgba(80,40,160,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X, Y - 5); ctx.lineTo(X, Y + 5); ctx.stroke();
         break;
       }
       case 'boar': {
