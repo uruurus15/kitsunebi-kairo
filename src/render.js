@@ -20,6 +20,7 @@ export function createRenderer(canvas) {
   const lctx = light.getContext('2d');
   let floor = null, floorFor = null;
   const parts = [];
+  let finT = 0, finX = 0, finY = 0; // ボスを倒したときの「討ち取った」と白い光
   let frame = 0;
   let th = TH.bamboo;
 
@@ -79,7 +80,7 @@ export function createRenderer(canvas) {
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
       case 'kuji': burst(e.x, e.y - 8, e.res === '大吉' ? 26 : 12, e.res === '大吉' ? '#ffd040' : e.res === '凶' ? '#7a6a8a' : '#f0e0c0', e.res === '大吉' ? 2.6 : 1.6, 24, 2, e.res === '大吉'); if (e.res === '大吉') s.shake = Math.max(s.shake || 0, 6); break;
       case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
-      case 'bossdie': for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
+      case 'bossdie': finT = 1; finX = e.x; finY = e.y; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, life: 70, size: 2, color: '#ffe0a0', add: true, drag: 0.99 }); } for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
       case 'spin': if (e.big) P({ x: e.x, y: e.y, ring: true, life: 16, size: 40, color: '#d8ffe8', grow: 1.4 }); P({ x: e.x, y: e.y, ring: true, life: 12, size: 26, color: e.el ? ELEM_COL[e.el] : '#ffd090', grow: 1.2 }); burst(e.x, e.y, 12, e.el ? ELEM_COL[e.el] : '#ffd090', 3, 14, 2, true); break;
       case 'bolt': for (let i = 0; i < 6; i++) P({ x: e.x + (Math.random() - 0.5) * 6, y: e.y - i * 8, life: 10, color: '#fff6a0', size: 2, add: true }); burst(e.x, e.y, 6, '#ffe066', 2, 12, 2, true); break;
@@ -103,6 +104,7 @@ export function createRenderer(canvas) {
   }
   function tick(s) {
     frame++;
+    if (finT > 0 && ++finT > 150) finT = 0;
     for (const q of parts) { q.t++; q.x += q.vx; q.y += q.vy; q.vx *= q.drag; q.vy *= q.drag; }
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t >= parts[i].life) parts.splice(i, 1);
     // 環境の粒
@@ -151,6 +153,25 @@ export function createRenderer(canvas) {
     ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
     for (const n of s.nums) { ctx.globalAlpha = 1 - n.t / 40; ctx.fillStyle = '#000'; ctx.fillText(n.v, n.x + 1, n.y - n.t * 0.4 + 1); ctx.fillStyle = n.c; ctx.fillText(n.v, n.x, n.y - n.t * 0.4); }
     ctx.globalAlpha = 1;
+    if (finT > 0) {
+      // 白い光（はじめの数フレーム）と、倒した所からの光の筋、「討ち取った」
+      if (finT < 14) { ctx.fillStyle = `rgba(255,250,235,${(1 - finT / 14) * 0.7})`; ctx.fillRect(0, 0, 480, 270); }
+      if (finT < 60) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(finX, finY); ctx.rotate(finT * 0.01);
+        const al = (1 - finT / 60) * 0.35;
+        for (let i = 0; i < 10; i++) { ctx.rotate(6.28 / 10); ctx.fillStyle = `rgba(255,220,150,${al})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(300, -10); ctx.lineTo(300, 10); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+      if (finT > 10) {
+        const k = Math.min(1, (finT - 10) / 12), out = finT > 120 ? (finT - 120) / 30 : 0;
+        ctx.globalAlpha = Math.max(0, 1 - out);
+        ctx.fillStyle = 'rgba(10,6,20,0.55)'; ctx.fillRect(0, 112, 480, 40 * k);
+        ctx.font = `bold ${Math.round(26 + (1 - k) * 14)}px serif`; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText('討ち取った', 242, 142);
+        ctx.fillStyle = '#ffe0a0'; ctx.fillText('討ち取った', 240, 140);
+        ctx.globalAlpha = 1;
+      }
+    }
     if (hud) drawHud(s);
   }
 

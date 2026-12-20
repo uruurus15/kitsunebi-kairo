@@ -13,7 +13,7 @@ const wrap = $('wrap'), canvas = $('game');
 const R = createRenderer(canvas);
 bindMouse(canvas, VW, VH);
 
-let s = null, mode = 'title', acc = 0, lastT = 0;
+let s = null, mode = 'title', acc = 0, lastT = 0, slowT = 0; // slowT: ボスを倒したあとのゆっくり（実フレーム）
 let save = loadSave();
 let lastBanner = null, lastBoss = null, boonSel = 0, boonShown = null, finished = false;
 let backdrop = newRun({}, 7);
@@ -137,7 +137,7 @@ function renderShrine() {
 function startRun() {
   audio.unlock();
   s = newRun(Object.assign({}, save.lv, { vows: save.vows }), (Date.now() ^ (Math.random() * 1e9)) >>> 0);
-  lastBanner = null; lastBoss = null; boonShown = null; finished = false; acc = 0;
+  lastBanner = null; lastBoss = null; boonShown = null; finished = false; acc = 0; slowT = 0;
   R.resetRoom(s);
   show('play');
   window.__kb.s = s;
@@ -246,6 +246,7 @@ function banner(small, big) {
 function handleFx(e) {
   if (e.t === 'snd') { audio.play(e.n, e.v); return; }
   if (e.t === 'toast') { toast(e.text); return; }
+  if (e.t === 'bossdie') slowT = 75;
   R.onFx(s, e);
 }
 
@@ -284,7 +285,8 @@ function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t;
   if (mode === 'play' && s) {
     if (!s.pend) {
-      acc += dt;
+      acc += slowT > 0 ? dt * (slowT > 45 ? 0.2 : 0.2 + (45 - slowT) / 45 * 0.8) : dt;
+      if (slowT > 0) slowT--;
       while (acc >= 1 / 60) {
         acc -= 1 / 60;
         let inp = readInput(), aim = readAim(s.p.x, s.p.y);
@@ -321,7 +323,7 @@ function frame(t) {
 updateTitle();
 show('title');
 const _show = show;
-window.__kb = { get s() { return s; }, set s(v) { s = v; }, set bot(f) { autoBot = f; }, pickBoon: i => pickBoon(i, true), startRun, show: _show, save: () => save, version: VERSION };
+window.__kb = { get s() { return s; }, set s(v) { s = v; }, set bot(f) { autoBot = f; }, pickBoon: i => pickBoon(i, true), startRun, show: _show, save: () => save, version: VERSION, frame: t => frame(t), fx: e => handleFx(e) };
 // タイトルに戻るたびに表示を更新
 for (const id of ['b-res-title', 'b-how-back', 'b-shrine-back']) $(id).addEventListener('click', updateTitle);
 requestAnimationFrame(frame);
