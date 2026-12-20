@@ -1,7 +1,7 @@
 // main.js — 画面の切り替え・ループ・保存
 import { VW, VH } from './core.js';
 import { newRun, step, chooseBoon, summary, AREAS, ROOMS_PER_AREA } from './sim.js';
-import { SPIRITS, SLOT_NAME, RARITY, BOSSES, META, REWARD_NAME, boonText, VOWS, vowMul } from './data.js';
+import { SPIRITS, SLOT_NAME, RARITY, BOSSES, META, REWARD_NAME, boonText, VOWS, vowMul, DUOS } from './data.js';
 import { createRenderer } from './render.js';
 import { readInput, readAim, onKey, bindMouse } from './input.js';
 import * as audio from './audio.js';
@@ -153,10 +153,11 @@ function showBoon() {
   const box = $('boon-cards'); box.innerHTML = '';
   pend.opts.forEach((o, i) => {
     const rar = RARITY[o.rar];
-    const cur = o.slot !== 'pas' && s.boons[o.slot];
-    const c = document.createElement('button'); c.className = 'card'; c.style.setProperty('--c', sp.color); c.style.setProperty('--r', rar.color);
-    c.innerHTML = `<div class="key">${i + 1}</div><div class="slot">${SLOT_NAME[o.slot]}</div><div class="rar">${rar.name}</div>
-      <div class="txt">${boonText(o.spirit, o.slot, rar.k)}</div>
+    const cur = o.slot !== 'pas' && o.slot !== 'duo' && s.boons[o.slot];
+    const duo = o.slot === 'duo' ? DUOS[o.duo] : null;
+    const c = document.createElement('button'); c.className = 'card' + (duo ? ' duo' : ''); c.style.setProperty('--c', sp.color); c.style.setProperty('--r', rar.color);
+    c.innerHTML = `<div class="key">${i + 1}</div><div class="slot">${SLOT_NAME[o.slot]}</div><div class="rar">${duo ? duo.name : rar.name}</div>
+      <div class="txt">${duo ? duo.text + '<br><small>（' + duo.elems.map(x => Object.values(SPIRITS).find(p => p.elem === x).name).join('＋') + '）</small>' : boonText(o.spirit, o.slot, rar.k)}</div>
       ${cur ? `<div class="cur">今：${SPIRITS[cur.spirit].name}の${SLOT_NAME[o.slot]}（${RARITY[cur.rar].name}）と入れ替え</div>` : o.slot === 'pas' ? '<div class="cur">加護は重ねがけできる</div>' : ''}`;
     c.addEventListener('click', () => pickBoon(i));
     c.addEventListener('mouseenter', () => { boonSel = i; markBoon(); });
@@ -231,6 +232,7 @@ function hudUpdate() {
   }
   for (const [el, v] of Object.entries(s.pas)) if (v) { const sp = Object.values(SPIRITS).find(x => x.elem === el); html += `<span class="chip pas" style="--c:${sp.color}" title="${sp.name}の加護">護<i>${v}</i></span>`; }
   if (s.p.stones) html += `<span class="chip stone" title="力の石">石<i>${s.p.stones}</i></span>`;
+  for (const id of Object.keys(s.duo || {})) html += `<span class="chip duo" title="${DUOS[id].name}：${DUOS[id].text}">組</span>`;
   if (html !== hudUpdate.last) { $('hud-boons').innerHTML = html; hudUpdate.last = html; }
   // 店の案内
   let hint = '';

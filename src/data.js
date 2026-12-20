@@ -34,7 +34,16 @@ export const SPIRITS = {
   koma: { name: '狛犬', elem: 'guard', color: '#e8c890', word: '守りと力' },
   tsuki: { name: '月兎', elem: 'moon', color: '#d8c8ff', word: '満ちる月' },
 };
-export const SLOT_NAME = { atk: '攻撃', sp: '大技', dash: 'ダッシュ', cast: '術', pas: '加護' };
+export const SLOT_NAME = { atk: '攻撃', sp: '大技', dash: 'ダッシュ', cast: '術', pas: '加護', duo: '組み合わせ' };
+// 組み合わせのお守り: 2つの精霊のお守りを両方持っていると、そのどちらかのお守りの選択肢に出ることがある
+export const DUOS = {
+  steam: { name: '湯けむり', elems: ['fire', 'frost'], text: '燃えていて凍えてもいる敵に、ダメージ 1.5倍' },
+  raijin: { name: '雷神の盾', elems: ['thunder', 'guard'], text: '攻撃を受けると、まわりに雷が走る（40ダメージ）' },
+  kagari: { name: '月の篝火', elems: ['fire', 'moon'], text: '燃えている敵を倒すと、体力が 2 回復' },
+  itekaminari: { name: '凍て雷', elems: ['frost', 'thunder'], text: '凍えている敵への雷のダメージ 1.6倍' },
+  tsukimamori: { name: '月の守り', elems: ['moon', 'guard'], text: '部屋を片づけるたびに、攻撃を1回防ぐ守りがつく' },
+};
+export const DUO_P = 0.4;
 export const RARITY = [{ name: '並', k: 1, color: '#d8d0c0' }, { name: '上', k: 1.5, color: '#7fd0ff' }, { name: '極', k: 2, color: '#ffcf5a' }];
 
 // お守りの説明（k は等級の倍率）

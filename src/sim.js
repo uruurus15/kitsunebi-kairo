@@ -1,6 +1,6 @@
 // sim.js — 1回の挑戦（ラン）の進行。60Hz 固定・DOM 非依存
 import { RX0, RX1, RY0, RY1, K, rnd, rint, pick, shuffle, clamp, dist, angTo, angDiff, collideRoom, blocked, circleRect, sight, fx, snd } from './core.js';
-import { ENEMIES, BOSSES, AREAS, ROOMS_PER_AREA, SPIRITS, RARITY, BASE_AREAS } from './data.js';
+import { ENEMIES, BOSSES, AREAS, ROOMS_PER_AREA, SPIRITS, RARITY, BASE_AREAS, DUOS, DUO_P } from './data.js';
 
 export { K };
 
@@ -30,7 +30,7 @@ export function newRun(meta = {}, seed = 1) {
       spT: 0, spCd: 0, spId: 0, castN: 2 + lv('cast'), castMax: 2 + lv('cast'), castCd: 0,
       shield: false, revive: lv('revive'), dmgMul: 1 + 0.08 * lv('atk'), stones: 0, moving: false,
     },
-    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0, moon: 0 }, boonLog: [],
+    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0, moon: 0 }, boonLog: [], duo: {},
     gold: 0, bells: 0, kills: 0, roomsCleared: 0,
     enemies: [], bullets: [], shots: [], zones: [], warns: [], picks: [], nums: [], later: [],
     room: null, pend: null, over: null, uid: 1, banner: null,
@@ -210,6 +210,7 @@ function roomCleared(s) {
   const r = s.room;
   r.cleared = true;
   s.bullets = []; s.warns = [];
+  if (s.duo.tsukimamori && !s.p.shield) { s.p.shield = true; fx(s, 'shield', { x: s.p.x, y: s.p.y }); }
   if (s.pas.moon && s.p.hp < s.p.maxHp) { const h = Math.round(8 * s.pas.moon); s.p.hp = Math.min(s.p.maxHp, s.p.hp + h); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+' + h, t: 0, c: '#b8ffc8' }); fx(s, 'moonUp', { x: s.p.x, y: s.p.y }); }
   if (r.kind === 'combat') {
     s.bells += 1;
@@ -412,12 +413,13 @@ export function dmgMul(s, e) {
   if (e.burn > 0 && s.pas.fire) m *= 1 + 0.25 * s.pas.fire;
   if (e.frost > 0) m *= 1 + e.frostK;
   if (s.p.moonUntil > s.f) m *= 1 + (s.p.moonK || 0);
+  if (s.duo.steam && e.burn > 0 && e.frost > 0) m *= 1.5;
   return m;
 }
 
 function hit(s, e, base, src, kb) {
   if (e.dead) return;
-  const d = Math.max(1, Math.round(base * dmgMul(s, e)));
+  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1)));
   e.hp -= d; e.flash = 6;
   s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
   if (kb && !e.heavy) { const a = angTo(s.p, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
@@ -428,6 +430,7 @@ function hit(s, e, base, src, kb) {
 function killEnemy(s, e) {
   e.dead = true; e.gone = !e.isBoss;
   s.kills++;
+  if (s.duo.kagari && e.burn > 0 && s.p.hp < s.p.maxHp) { s.p.hp = Math.min(s.p.maxHp, s.p.hp + 2); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+2', t: 0, c: '#b8ffc8' }); }
   fx(s, e.isBoss ? 'bossdie' : 'die', { x: e.x, y: e.y, id: e.id });
   snd(s, e.isBoss ? 'bossdie' : 'kill');
   if (e.isBoss) { s.bullets = []; s.warns = []; s.later = []; for (const o of s.enemies) if (!o.isBoss && !o.dead) { o.dead = true; o.gone = true; } s.shake = 24; s.hitstop = 18; return; }
@@ -447,6 +450,7 @@ export function hurtPlayer(s, dmg, sx, sy) {
   const red = Math.min(0.5, 0.12 * s.pas.frost);
   const d = Math.max(1, Math.round(dmg * (1 - red) * (s.vows.fierce ? 1.4 : 1)));
   p.hp -= d; p.inv = 54; p.hurtT = 12;
+  if (s.duo.raijin) { for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && dist(p, e) - e.r < 70) { hit(s, e, 40, 'zap', 2); fx(s, 'bolt', { x: e.x, y: e.y }); } fx(s, 'zapRing', { x: p.x, y: p.y }); snd(s, 'zap'); }
   const a = Math.atan2(p.y - sy, p.x - sx); p.kx = Math.cos(a) * 3; p.ky = Math.sin(a) * 3;
   s.shake = 10; s.hitstop = 6;
   s.nums.push({ x: p.x, y: p.y - 12, v: d, t: 0, c: '#ff6070' });
@@ -466,13 +470,18 @@ export function offerBoons(s, spirit, minRar = 0) {
     const r = rnd(s), rar = Math.max(minRar, minRar ? (r < 0.3 ? 2 : 1) : r < 0.06 ? 2 : r < 0.32 ? 1 : 0);
     return { spirit, slot, rar };
   });
+  // 組み合わせのお守り
+  const el = SPIRITS[spirit].elem, have = new Set(s.boonLog.map(b => SPIRITS[b.spirit].elem));
+  const duos = Object.entries(DUOS).filter(([id, d]) => !s.duo[id] && d.elems.includes(el) && d.elems.every(x => have.has(x)));
+  if (duos.length && rnd(s) < DUO_P) { const [id] = duos[Math.floor(rnd(s) * duos.length)]; opts[2] = { spirit, slot: 'duo', duo: id, rar: 2 }; }
   return { kind: 'boon', spirit, opts };
 }
 export function chooseBoon(s, i) {
   const pend = s.pend; if (!pend || pend.kind !== 'boon') return;
   const b = pend.opts[i]; if (!b) return;
   const el = SPIRITS[b.spirit].elem, k = RARITY[b.rar].k;
-  if (b.slot === 'pas') {
+  if (b.slot === 'duo') { s.duo[b.duo] = true; fx(s, 'toast', { text: '組み合わせのお守り「' + DUOS[b.duo].name + '」' }); }
+  else if (b.slot === 'pas') {
     s.pas[el] += k;
     if (el === 'guard') { const add = Math.round(15 * k); s.p.maxHp += add; s.p.hp += add; }
   } else s.boons[b.slot] = { spirit: b.spirit, rar: b.rar };

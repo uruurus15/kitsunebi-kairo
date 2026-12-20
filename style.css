@@ -92,3 +92,8 @@ button { font: inherit; }
 .up.vow.on { background: rgba(70,24,80,0.9); border-color: #c080ff; box-shadow: 0 0 10px rgba(180,100,255,0.35); }
 .up.vow .nm { font-size: 1em; }
 .up.vow button { font-size: 1em; padding: 0.3em 0.8em; }
+
+.card.duo { background: linear-gradient(160deg, rgba(70,40,90,0.97), rgba(30,16,40,0.97)); border-color: #c8a0ff; box-shadow: 0 0 10px rgba(200,160,255,0.45); }
+.card.duo .slot { color: #e8d0ff; }
+.card.duo .rar { color: #ffe080; }
+.chip.duo { --c: #c8a0ff; }
