@@ -129,8 +129,10 @@ function endRun() {
 }
 
 // ---------- お守りを選ぶ ----------
+let boonAt = 0;
 function showBoon() {
   const pend = s.pend;
+  boonAt = performance.now();
   boonShown = pend; boonSel = 0;
   const sp = SPIRITS[pend.spirit];
   $('boon-title').innerHTML = `<span style="color:${sp.color}">${sp.name}</span>のお守り <small>— ${sp.word}</small>`;
@@ -150,8 +152,9 @@ function showBoon() {
   $('boon').classList.add('on');
 }
 function markBoon() { [...$('boon-cards').children].forEach((c, i) => c.classList.toggle('sel', i === boonSel)); }
-function pickBoon(i) {
+function pickBoon(i, force) {
   if (!s || !s.pend) return;
+  if (!force && (boonShown !== s.pend || performance.now() - boonAt < 450)) return; // 連打のまま選んでしまわないように
   chooseBoon(s, i);
   for (const e of s.fx) handleFx(e);
   s.fx = [];
@@ -271,7 +274,7 @@ function frame(t) {
 updateTitle();
 show('title');
 const _show = show;
-window.__kb = { get s() { return s; }, set s(v) { s = v; }, set bot(f) { autoBot = f; }, pickBoon, startRun, show: _show, save: () => save, version: VERSION };
+window.__kb = { get s() { return s; }, set s(v) { s = v; }, set bot(f) { autoBot = f; }, pickBoon: i => pickBoon(i, true), startRun, show: _show, save: () => save, version: VERSION };
 // タイトルに戻るたびに表示を更新
 for (const id of ['b-res-title', 'b-how-back', 'b-shrine-back']) $(id).addEventListener('click', updateTitle);
 requestAnimationFrame(frame);

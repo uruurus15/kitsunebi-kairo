@@ -11,6 +11,7 @@ const KEYMAP = {
   KeyE: K.USE, KeyF: K.USE,
 };
 const held = new Set();
+const KEY_AIM_CODES = new Set(['KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC']);
 const tapped = new Set(); // 次の読み取りまでに押して離したキーも1回は届ける
 let mouseBits = 0, padPrev = 0;
 let mouse = null; // {x,y} 内部解像度の座標
@@ -24,6 +25,7 @@ function emit(code, e) { for (const fn of listeners) fn(code, e); }
 window.addEventListener('keydown', e => {
   if (e.repeat) { if (KEYMAP[e.code] !== undefined || e.code === 'Escape') e.preventDefault(); return; }
   held.add(e.code); tapped.add(e.code);
+  if (KEY_AIM_CODES.has(e.code)) mouseActive = false; // キーボードの攻撃キー → 進む方向に狙う
   emit(e.code, e);
   if (KEYMAP[e.code] !== undefined || e.code === 'Escape' || e.code === 'Enter') e.preventDefault();
 });
@@ -32,7 +34,12 @@ window.addEventListener('blur', () => { held.clear(); mouseBits = 0; });
 
 export function bindMouse(canvas, VW, VH) {
   const pos = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH }; };
-  canvas.addEventListener('mousemove', e => { mouse = pos(e); mouseActive = true; lastMouseMove = performance.now(); });
+  canvas.addEventListener('mousemove', e => {
+    const q = pos(e);
+    // ほんの少しの揺れや画面切り替えの合成イベントでは切り替えない
+    if (mouse && Math.hypot(q.x - mouse.x, q.y - mouse.y) > 3) mouseActive = true;
+    mouse = q; lastMouseMove = performance.now();
+  });
   canvas.addEventListener('mousedown', e => {
     mouse = pos(e); mouseActive = true;
     if (e.button === 0) mouseBits |= K.ATK;
@@ -52,7 +59,7 @@ export function readInput() {
   return b | mouseBits | pollPad();
 }
 
-// 狙う向き: パッドの右スティック → マウス（最近動かしたとき）→ なし（移動方向）
+// 狙う向き: パッドの右スティック → マウス（最後に使ったのがマウスのとき）→ なし（移動方向）
 export function readAim(px, py) {
   if (padAim !== null) return padAim;
   if (mouseActive && mouse) return Math.atan2(mouse.y - py, mouse.x - px);
@@ -65,7 +72,7 @@ function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let b = 0; padAim = null;
   for (const p of pads) {
-    if (!p) continue;
+    if (!p || p.mapping !== 'standard') continue; // マイク付きスピーカーなどがパッドとして見えることがある
     const bt = i => p.buttons[i] && p.buttons[i].pressed;
     const ax = p.axes || [];
     if (bt(14) || ax[0] < -0.35) b |= K.L;
