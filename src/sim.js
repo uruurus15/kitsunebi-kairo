@@ -459,9 +459,14 @@ function hit(s, e, base, src, kb) {
   if (e.hp <= 0) killEnemy(s, e);
 }
 
+export const CHAIN_F = 150;
 function killEnemy(s, e) {
   e.dead = true; e.gone = !e.isBoss;
   s.kills++;
+  // 連討: CHAIN_F フレームのうちに続けて倒すと数がのびる。5の倍数ごとに銭（連討÷5×2）
+  if (s.timeF - (s.lastKillF ?? -9999) <= CHAIN_F) s.chain = (s.chain || 0) + 1; else s.chain = 1;
+  s.lastKillF = s.timeF; s.bestChain = Math.max(s.bestChain || 0, s.chain);
+  if (s.chain >= 5 && s.chain % 5 === 0) { const g = s.chain / 5 * 2; s.gold += g; fx(s, 'chain', { n: s.chain, g, x: e.x, y: e.y }); snd(s, 'coin'); }
   if (s.duo.kagari && e.burn > 0 && s.p.hp < s.p.maxHp) { s.p.hp = Math.min(s.p.maxHp, s.p.hp + 2); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+2', t: 0, c: '#b8ffc8' }); }
   fx(s, e.isBoss ? 'bossdie' : 'die', { x: e.x, y: e.y, id: e.id });
   snd(s, e.isBoss ? 'bossdie' : 'kill');
@@ -1044,6 +1049,6 @@ const BOSS_AI = {
 
 // ---------------- 検証・UI 用 ----------------
 export function summary(s) {
-  return { area: s.area, roomNo: s.roomNo, rooms: s.roomsCleared, kills: s.kills, time: s.timeF / 60, bells: s.bells, boons: s.boonLog.length, over: s.over };
+  return { area: s.area, roomNo: s.roomNo, rooms: s.roomsCleared, kills: s.kills, bestChain: s.bestChain || 0, time: s.timeF / 60, bells: s.bells, boons: s.boonLog.length, over: s.over };
 }
 export { AREAS, ROOMS_PER_AREA };

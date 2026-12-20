@@ -164,7 +164,7 @@ function endRun() {
     <table>
       <tr><th>たどり着いた所</th><td>${where}</td></tr>
       <tr><th>くぐった部屋</th><td>${sm.rooms}</td></tr>
-      <tr><th>倒した妖</th><td>${sm.kills}</td></tr>
+      <tr><th>倒した妖</th><td>${sm.kills}${sm.bestChain >= 3 ? `　<span class="dim">いちばんの連討 ${sm.bestChain}</span>` : ''}</td></tr>
       <tr><th>お守り</th><td>${sm.boons} 個</td></tr>
       <tr><th>かかった時間</th><td>${m}分${String(sec).padStart(2, '0')}秒</td></tr>
     </table>

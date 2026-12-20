@@ -81,6 +81,7 @@ export function createRenderer(canvas) {
       case 'kuji': burst(e.x, e.y - 8, e.res === '大吉' ? 26 : 12, e.res === '大吉' ? '#ffd040' : e.res === '凶' ? '#7a6a8a' : '#f0e0c0', e.res === '大吉' ? 2.6 : 1.6, 24, 2, e.res === '大吉'); if (e.res === '大吉') s.shake = Math.max(s.shake || 0, 6); break;
       case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
       case 'bossdie': finT = 1; finX = e.x; finY = e.y; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, life: 70, size: 2, color: '#ffe0a0', add: true, drag: 0.99 }); } for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
+      case 'chain': burst(e.x, e.y, 14, '#ffd040', 2.4, 30, 2, true); P({ x: e.x, y: e.y, ring: true, life: 24, size: 6, color: '#ffe070' }); s.nums.push({ x: e.x, y: e.y - 16, v: `${e.n}連討 銭+${e.g}`, t: 0, c: '#ffd040' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
       case 'spin': if (e.big) P({ x: e.x, y: e.y, ring: true, life: 16, size: 40, color: '#d8ffe8', grow: 1.4 }); P({ x: e.x, y: e.y, ring: true, life: 12, size: 26, color: e.el ? ELEM_COL[e.el] : '#ffd090', grow: 1.2 }); burst(e.x, e.y, 12, e.el ? ELEM_COL[e.el] : '#ffd090', 3, 14, 2, true); break;
       case 'bolt': for (let i = 0; i < 6; i++) P({ x: e.x + (Math.random() - 0.5) * 6, y: e.y - i * 8, life: 10, color: '#fff6a0', size: 2, add: true }); burst(e.x, e.y, 6, '#ffe066', 2, 12, 2, true); break;
@@ -566,6 +567,19 @@ export function createRenderer(canvas) {
 
   function drawHud(s) {
     const p = s.p;
+    // 連討の数（3から。残り時間の細い帯つき）
+    const since = s.timeF - (s.lastKillF ?? -9999);
+    if (s.chain >= 3 && since <= 150) {
+      const k = 1 - since / 150, pop = Math.max(0, 1 - since / 10), x = 470, y = 52;
+      ctx.textAlign = 'right'; ctx.globalAlpha = Math.min(1, k * 3);
+      ctx.font = `bold ${Math.round(16 + pop * 6 + Math.min(6, s.chain / 5))}px serif`;
+      const col = s.chain >= 20 ? '#ff7a50' : s.chain >= 10 ? '#ffd040' : '#fff0c8';
+      ctx.fillStyle = '#000'; ctx.fillText(String(s.chain), x - 23, y + 1);
+      ctx.fillStyle = col; ctx.fillText(String(s.chain), x - 24, y);
+      ctx.font = 'bold 8px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText('連討', x + 1, y + 1); ctx.fillStyle = col; ctx.fillText('連討', x, y);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 44, y + 4, 44, 2); ctx.fillStyle = col; ctx.fillRect(x - 44 * k, y + 4, 44 * k, 2);
+      ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    }
     // 体力
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(6, 6, 104, 10);
     ctx.fillStyle = '#5a1a1a'; ctx.fillRect(8, 8, 100, 6);
