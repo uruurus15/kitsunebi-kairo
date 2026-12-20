@@ -13,7 +13,7 @@ const wrap = $('wrap'), canvas = $('game');
 const R = createRenderer(canvas);
 bindMouse(canvas, VW, VH);
 
-let s = null, mode = 'title', acc = 0, lastT = 0, slowT = 0; // slowT: ボスを倒したあとのゆっくり（実フレーム）
+let s = null, mode = 'title', acc = 0, lastT = 0, slowT = 0; // slowT: ボスを倒したあとのゆっくり（秒。画面の速さによらない）
 let save = loadSave();
 let lastBanner = null, lastBoss = null, boonSel = 0, boonShown = null, finished = false;
 let backdrop = newRun({}, 7);
@@ -246,7 +246,7 @@ function banner(small, big) {
 function handleFx(e) {
   if (e.t === 'snd') { audio.play(e.n, e.v); return; }
   if (e.t === 'toast') { toast(e.text); return; }
-  if (e.t === 'bossdie') slowT = 75;
+  if (e.t === 'bossdie') slowT = 1.25;
   R.onFx(s, e);
 }
 
@@ -285,8 +285,8 @@ function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t;
   if (mode === 'play' && s) {
     if (!s.pend) {
-      acc += slowT > 0 ? dt * (slowT > 45 ? 0.2 : 0.2 + (45 - slowT) / 45 * 0.8) : dt;
-      if (slowT > 0) slowT--;
+      acc += slowT > 0 ? dt * (slowT > 0.75 ? 0.2 : 0.2 + (0.75 - slowT) / 0.75 * 0.8) : dt;
+      if (slowT > 0) slowT = Math.max(0, slowT - dt);
       while (acc >= 1 / 60) {
         acc -= 1 / 60;
         let inp = readInput(), aim = readAim(s.p.x, s.p.y);
