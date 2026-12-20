@@ -66,7 +66,8 @@ export function createRenderer(canvas) {
     switch (e.t) {
       case 'after': P({ x: e.x, y: e.y, life: 12, kind: 'ghost', face: p.face }); break;
       case 'hit': burst(e.x, e.y, 5, '#fff', 2.2, 12, 2); P({ x: e.x, y: e.y, ring: true, life: 8, size: 3, color: '#fff' }); break;
-      case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); break;
+      case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
+      case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
       case 'bossdie': for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
       case 'spin': P({ x: e.x, y: e.y, ring: true, life: 12, size: 26, color: e.el ? ELEM_COL[e.el] : '#ffd090', grow: 1.2 }); burst(e.x, e.y, 12, e.el ? ELEM_COL[e.el] : '#ffd090', 3, 14, 2, true); break;
@@ -270,6 +271,14 @@ export function createRenderer(canvas) {
     if (e.dead && !e.isBoss) return;
     const white = e.flash > 0 && e.flash % 3 < 2;
     const C = c => (white ? '#fff' : c);
+    if (e.elite) { // 金色の気
+      const pul = 0.5 + 0.5 * Math.sin(frame * 0.15 + e.uid);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const gr = ctx.createRadialGradient(X, Y, 2, X, Y, e.r + 12); gr.addColorStop(0, `rgba(255,210,90,${0.35 + 0.2 * pul})`); gr.addColorStop(1, 'rgba(255,190,60,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, e.r + 12, 0, 6.28); ctx.fill();
+      ctx.restore();
+      if (frame % 5 === 0) P({ x: X + (Math.random() - 0.5) * e.r * 2, y: Y + e.r * 0.5, vx: 0, vy: -0.6 - Math.random() * 0.5, life: 30, color: '#ffd860', size: 1, add: true, drag: 1 });
+    }
     ctx.save();
     if (e.alpha !== undefined) ctx.globalAlpha = Math.max(0, e.alpha);
     if (e.isBoss && e.dead) { ctx.globalAlpha = Math.max(0, 1 - (s.room.deadT || 0) / 80); }
@@ -368,7 +377,7 @@ export function createRenderer(canvas) {
     if (e.burn > 0 && frame % 4 === 0) P({ x: X + (Math.random() - 0.5) * e.r * 2, y: Y - e.r, vy: -0.6, life: 14, color: '#ff8a3a', size: 2, add: true, drag: 1 });
     if (e.frost > 0) { ctx.strokeStyle = 'rgba(160,230,255,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, e.r + 2, 0, 6.28); ctx.stroke(); }
     // 体力
-    if (!e.isBoss && e.hp < e.maxHp) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(X - 8, Y - e.r - 14, 16, 2); ctx.fillStyle = '#ff6050'; ctx.fillRect(X - 8, Y - e.r - 14, Math.round(16 * Math.max(0, e.hp) / e.maxHp), 2); }
+    if (!e.isBoss && (e.hp < e.maxHp || e.elite)) { const w = e.elite ? 26 : 16; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(X - w / 2, Y - e.r - 14, w, 2); ctx.fillStyle = e.elite ? '#ffd040' : '#ff6050'; ctx.fillRect(X - w / 2, Y - e.r - 14, Math.round(w * Math.max(0, e.hp) / e.maxHp), 2); if (e.elite) { ctx.fillStyle = '#ffd860'; ctx.fillRect(X - 3, Y - e.r - 20, 7, 2); ctx.fillRect(X - 3, Y - e.r - 22, 1, 2); ctx.fillRect(X, Y - e.r - 23, 1, 3); ctx.fillRect(X + 3, Y - e.r - 22, 1, 2); } }
     ctx.restore();
   }
 

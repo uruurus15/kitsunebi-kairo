@@ -105,6 +105,11 @@ function spawnEnemy(s, id, at, delay = 50) {
     uid: s.uid++, id, x: pos.x, y: pos.y, r: d.r, hp: Math.round(d.hp * A.hpMul), maxHp: Math.round(d.hp * A.hpMul), spd: d.speed, dmg: Math.round(d.dmg * A.dmgMul),
     ai: d.ai, t: rint(s, 0, 60), state: 'idle', spawnT: delay, flash: 0, kx: 0, ky: 0, burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: !!d.heavy, gold: d.gold,
   };
+  // 金色の妖: 部屋にひとりまで。体力が多く、倒すと銭・鈴・団子を落とす
+  if (!at && s.room && s.room.kind === 'combat' && !s.room.elite && rnd(s) < 0.1 + 0.05 * s.area) {
+    s.room.elite = true; e.elite = true;
+    e.hp = e.maxHp = Math.round(e.maxHp * 2.3); e.dmg = Math.round(e.dmg * 1.15); e.spd *= 1.1; e.gold = e.gold * 4 + 2;
+  }
   s.enemies.push(e);
   return e;
 }
@@ -403,6 +408,11 @@ function killEnemy(s, e) {
   if (e.isBoss) { s.bullets = []; s.warns = []; s.later = []; for (const o of s.enemies) if (!o.isBoss && !o.dead) { o.dead = true; o.gone = true; } s.shake = 24; s.hitstop = 18; return; }
   for (let i = 0; i < e.gold; i++) s.picks.push({ kind: 'coin', x: e.x + (rnd(s) - 0.5) * 10, y: e.y + (rnd(s) - 0.5) * 10, r: 4, t: 0, vx: (rnd(s) - 0.5) * 2, vy: (rnd(s) - 0.5) * 2 });
   if (e.id === 'bomber' && e.state === 'fuse') explode(s, e.x, e.y, 30, Math.round(e.dmg * 0.6));
+  if (e.elite) {
+    s.elites = (s.elites || 0) + 1; s.bells += 2; s.hitstop = Math.max(s.hitstop, 10); s.shake = Math.max(s.shake, 10);
+    s.picks.push({ kind: 'heal', small: true, x: e.x, y: e.y, r: 7, t: 0 });
+    fx(s, 'eliteDie', { x: e.x, y: e.y }); snd(s, 'elite'); fx(s, 'toast', { text: '金色の妖を祓った！ 鈴 +2' });
+  }
 }
 
 export function hurtPlayer(s, dmg, sx, sy) {
@@ -488,7 +498,7 @@ function collect(s, k) {
   if (k.reward) s.room.rewardTaken = true;
   if (k.kind === 'boon') { s.pend = offerBoons(s, k.spirit); s.room.rewardTaken = false; snd(s, 'orb'); }
   else if (k.kind === 'gold') { const g = 35 + s.area * 15; s.gold += g; snd(s, 'coin'); fx(s, 'toast', { text: `銭 +${g}` }); }
-  else if (k.kind === 'heal') { const h = Math.round(p.maxHp * (k.big ? 0.5 : 0.3)); p.hp = Math.min(p.maxHp, p.hp + h); snd(s, 'heal'); fx(s, 'toast', { text: `体力 +${h}` }); }
+  else if (k.kind === 'heal') { const h = Math.round(p.maxHp * (k.big ? 0.5 : k.small ? 0.15 : 0.3)); p.hp = Math.min(p.maxHp, p.hp + h); snd(s, 'heal'); fx(s, 'toast', { text: `体力 +${h}` }); }
   else if (k.kind === 'stone') { p.stones++; snd(s, 'buy'); fx(s, 'toast', { text: '力の石：与えるダメージ +10%' }); }
   else if (k.kind === 'bells') { const b = 5 + s.area * 3; s.bells += b; snd(s, 'bell'); fx(s, 'toast', { text: `鈴 +${b}（祠の強化に使える）` }); }
   if (s.room.cleared && !s.room.open && s.room.rewardTaken) openDoors(s);
