@@ -81,6 +81,7 @@ export function createRenderer(canvas) {
       case 'pop': burst(e.x, e.y, 4, '#ddd', 1.4, 10, 2); break;
       case 'revive': burst(e.x, e.y, 30, '#fff0c0', 3, 40, 2, true); break;
       case 'clear': for (let i = 0; i < 30; i++) P({ x: RX0 + Math.random() * (RX1 - RX0), y: RY1, vx: 0, vy: -0.5 - Math.random(), life: 80, color: rgba(th.glow, 0.8), size: 1, add: true, drag: 1 }); break;
+      case 'dash': { const n = 10; for (let i = 0; i <= n; i++) { const k = i / n; P({ x: e.x1 + (e.x2 - e.x1) * k, y: e.y1 + (e.y2 - e.y1) * k, vx: (Math.random() - 0.5) * 0.8, vy: (Math.random() - 0.5) * 0.8, life: 14 + i, color: i % 2 ? '#d8fff0' : '#8ad8b8', size: 1, add: true }); } P({ kind: 'beam', x: e.x1, y: e.y1, x2: e.x2, y2: e.y2, w: 4, life: 10, color: '#e8fff4' }); break; }
       case 'warnHit': { const w = e.w; if (w.kind === 'circle') burst(w.x, w.y, 10, '#ffd0b0', 2.4, 16, 2); else if (w.kind === 'line') P({ kind: 'beam', x: w.x1, y: w.y1, x2: w.x2, y2: w.y2, w: w.w, life: 14, color: w.dmg ? '#e8d0ff' : 'rgba(0,0,0,0)' }); else if (w.kind === 'rect') P({ kind: 'rectFlash', x: w.x, y: w.y, w: w.w, h: w.h, life: 12 }); else if (w.kind === 'arc') P({ kind: 'arcFlash', x: w.x, y: w.y, r: w.r, ang: w.ang, half: w.half, life: 10 }); break; }
       case 'swing': break;
     }
@@ -330,6 +331,18 @@ export function createRenderer(canvas) {
         ctx.fillStyle = '#6a6a72'; ctx.fillRect(X - 2, Y - 4, 2, 2);
         ctx.fillStyle = '#ffcc40'; ctx.fillRect(X + 2, Y - 9 + (frame % 4 < 2 ? 0 : 1), 2, 2);
         ctx.strokeStyle = '#8a6a4a'; ctx.beginPath(); ctx.moveTo(X + 1, Y - 6); ctx.lineTo(X + 3, Y - 8); ctx.stroke();
+        break;
+      }
+      case 'kama': {
+        const aim = e.state === 'aim', rest = e.state === 'rest';
+        const bob = aim ? 0 : Math.sin(frame * 0.4 + e.uid) * 1.2;
+        ctx.fillStyle = C(aim ? '#a8d8c0' : '#6a9a88'); ctx.beginPath(); ctx.ellipse(X, Y + bob, 7, 4.5, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C('#8ab8a8'); ctx.beginPath(); ctx.arc(X + (right ? 6 : -6), Y - 2 + bob, 3.5, 0, 6.28); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = C('#5a8a78'); ctx.beginPath(); ctx.moveTo(X + (right ? -6 : 6), Y + bob); ctx.quadraticCurveTo(X + (right ? -14 : 14), Y - 6 + bob, X + (right ? -10 : 10), Y - 10 + bob); ctx.stroke();
+        ctx.fillStyle = aim ? '#ff5050' : '#fff'; ctx.fillRect(X + (right ? 7 : -8), Y - 3 + bob, 1, 1);
+        const sa = (aim ? e.ang : face) + (right ? -0.9 : 0.9);
+        ctx.strokeStyle = aim ? '#ffffff' : '#c8d0d8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X + Math.cos(sa) * 6, Y + Math.sin(sa) * 6 + bob, 5, sa - 1.2, sa + 1.2); ctx.stroke();
+        if (aim && frame % 3 === 0) P({ x: X + (Math.random() - 0.5) * 10, y: Y + 4, vx: (Math.random() - 0.5) * 0.6, vy: -0.3, life: 16, color: '#c8f0e0', size: 1 });
         break;
       }
       case 'summoner': {

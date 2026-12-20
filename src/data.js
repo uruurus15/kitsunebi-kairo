@@ -7,6 +7,7 @@ export const ENEMIES = {
   lantern:  { name: '石灯籠', hp: 62, r: 9, speed: 0, dmg: 7, cost: 2, ai: 'turret', gold: 2, heavy: true },
   samurai:  { name: '影武者', hp: 58, r: 8, speed: 0.9, dmg: 12, cost: 3, ai: 'sword', gold: 3 },
   bomber:   { name: '爆ぜ玉', hp: 18, r: 6, speed: 1.35, dmg: 14, cost: 1.5, ai: 'bomber', gold: 1 },
+  kama:     { name: '鎌鼬', hp: 30, r: 6, speed: 1.05, dmg: 11, cost: 2, ai: 'dasher', gold: 2 },
   summoner: { name: '呼び子', hp: 46, r: 7, speed: 0.55, dmg: 6, cost: 3, ai: 'summoner', gold: 3 },
 };
 
@@ -18,8 +19,8 @@ export const BOSSES = {
 
 export const AREAS = [
   { name: '竹林の参道', theme: 'bamboo', enemies: ['wisp', 'boar', 'kasa', 'lantern', 'bomber'], boss: 'tengu', budget: [5, 7, 8, 10, 11], hpMul: 1, dmgMul: 1 },
-  { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner'], boss: 'gasha', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
-  { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
+  { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner', 'kama'], boss: 'gasha', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
+  { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp', 'kama'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
 ];
 export const ROOMS_PER_AREA = 7; // 0..4 戦闘, 5 店, 6 ボス
 

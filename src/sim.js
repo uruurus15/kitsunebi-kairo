@@ -670,6 +670,22 @@ function updateEnemy(s, e) {
       }
       break;
     }
+    case 'dasher': { // 鎌鼬: まわりを回り、線の予兆のあと駆け抜ける
+      if (e.state === 'idle') {
+        const side = e.uid % 2 ? 1 : -1, want = 80;
+        const tx = p.x - Math.cos(a + side * 0.9) * want, ty = p.y - Math.sin(a + side * 0.9) * want;
+        moveToward(s, e, tx, ty, e.spd * slow);
+        if (e.t > 110 && d < 150 && sight(s, e, p)) {
+          e.state = 'aim'; e.t = 0; e.ang = a;
+          const L = Math.min(170, d + 60);
+          const x2 = clamp(e.x + Math.cos(a) * L, RX0 + 10, RX1 - 10), y2 = clamp(e.y + Math.sin(a) * L, RY0 + 10, RY1 - 10);
+          e.tx = x2; e.ty = y2;
+          warn(s, { kind: 'line', x1: e.x, y1: e.y, x2, y2, w: 12, t: 32, dmg: e.dmg, snd: 'slash', owner: e.uid, then: () => { if (!e.dead) { fx(s, 'dash', { x1: e.x, y1: e.y, x2: e.tx, y2: e.ty }); e.x = e.tx; e.y = e.ty; e.state = 'rest'; e.t = 0; } } });
+        }
+      } else if (e.state === 'aim') { if (e.t > 40) { e.state = 'rest'; e.t = 0; } }
+      else if (e.state === 'rest') { if (e.t > 55) { e.state = 'idle'; e.t = rint(s, 0, 40); } }
+      break;
+    }
     case 'summoner': {
       if (d < 130) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
       if (e.t > 210) {
