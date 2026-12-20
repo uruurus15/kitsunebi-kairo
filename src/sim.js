@@ -1,6 +1,6 @@
 // sim.js — 1回の挑戦（ラン）の進行。60Hz 固定・DOM 非依存
 import { RX0, RX1, RY0, RY1, K, rnd, rint, pick, shuffle, clamp, dist, angTo, angDiff, collideRoom, blocked, circleRect, sight, fx, snd } from './core.js';
-import { ENEMIES, BOSSES, AREAS, ROOMS_PER_AREA, SPIRITS, RARITY } from './data.js';
+import { ENEMIES, BOSSES, AREAS, ROOMS_PER_AREA, SPIRITS, RARITY, BASE_AREAS } from './data.js';
 
 export { K };
 
@@ -143,7 +143,10 @@ function openDoors(s) {
     if (s.roomNo >= 1 && rnd(s) < TRIAL_P) { const d = r.doors[rnd(s) < 0.5 ? 0 : 1]; d.reward = 'boon'; d.trial = true; if (d.spirit === r.doors[0].spirit && d === r.doors[1] && r.doors[0].reward === 'boon') d.spirit = pickSpirit(s); }
   } else if (r.kind === 'combat') r.doors = [{ x: 240, kind: 'shop' }];
   else if (r.kind === 'shop') r.doors = [{ x: 240, kind: 'boss' }];
-  else if (r.kind === 'boss') r.doors = s.area < AREAS.length - 1 ? [{ x: 240, kind: 'combat', reward: 'boon', spirit: pickSpirit(s), nextArea: true }] : [];
+  else if (r.kind === 'boss') {
+    if (s.area === BASE_AREAS - 1) r.doors = [{ x: 168, kind: 'home' }, { x: 312, kind: 'combat', reward: 'boon', spirit: pickSpirit(s), nextArea: true, deep: true }];
+    else r.doors = s.area < AREAS.length - 1 ? [{ x: 240, kind: 'combat', reward: 'boon', spirit: pickSpirit(s), nextArea: true }] : [];
+  }
   snd(s, 'door');
 }
 
@@ -194,6 +197,8 @@ export function step(s, input, aim) {
 }
 
 function goDoor(s, d) {
+  if (d.kind === 'home') { s.over = 'win'; snd(s, 'win'); return; }
+  if (d.deep) { s.deep = true; fx(s, 'toast', { text: '奥の院へ。ここから先は、帰り道のない夜' }); }
   s.roomsCleared++;
   if (d.nextArea) { s.area++; s.roomNo = 0; }
   else s.roomNo++;
@@ -215,7 +220,7 @@ function roomCleared(s) {
     s.gold += 4 + s.area * 2;
   } else if (r.kind === 'boss') {
     s.bells += 10 + s.area * 5;
-    if (s.area >= AREAS.length - 1) { s.over = 'win'; snd(s, 'win'); return; }
+    if (s.area >= AREAS.length - 1) { s.over = 'win'; s.deepWin = true; s.bells += 30; snd(s, 'win'); return; }
     const spot = rewardSpot(s);
     s.picks.push({ kind: 'heal', x: spot.x, y: spot.y, r: 9, t: 0, reward: true, big: true });
   }
@@ -721,6 +726,8 @@ function updateEnemy(s, e) {
   collideRoom(s, e);
 }
 
+// 部屋の端までの長さ
+function rayLen(x, y, g) { const c = Math.cos(g), s = Math.sin(g); let L = 400; if (c > 1e-6) L = Math.min(L, (RX1 - x) / c); if (c < -1e-6) L = Math.min(L, (RX0 - x) / c); if (s > 1e-6) L = Math.min(L, (RY1 - y) / s); if (s < -1e-6) L = Math.min(L, (RY0 - y) / s); return Math.max(10, L); }
 // ---------------- ボス ----------------
 const BOSS_AI = {
   tengu(s, e, d, a, slow) {
@@ -804,6 +811,58 @@ const BOSS_AI = {
         break;
       case 'act':
         if (e.t > 62) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
+  yoko(s, e, d, a, slow) {
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); s.shake = 10; }
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
+    if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle':
+        moveToward(s, e, 240 + Math.sin(e.t * 0.025) * 110, 105 + Math.sin(e.t * 0.05) * 35, 1.1 * slow);
+        if (e.t > (ph3 ? 34 : ph2 ? 44 : 62)) {
+          e.t = 0; e.k = 0;
+          const r = rnd(s);
+          if (ph3 && r < 0.3) { e.state = 'nine'; e.ang = a; }
+          else if (r < 0.3) { e.state = 'foxfire'; }
+          else if (r < 0.58) { e.state = 'tails'; e.ang = a; }
+          else if (r < 0.86 || !ph2) { e.state = 'pounce'; }
+          else {
+            e.state = 'call';
+            const n = s.enemies.filter(o => !o.dead && o.id === 'kama').length;
+            if (n < 2) { spawnEnemy(s, 'kama', null, 40); spawnEnemy(s, 'kama', null, 40); snd(s, 'summon'); }
+          }
+        }
+        break;
+      case 'foxfire': // 狐火: ゆっくり追ってくる青い火の輪
+        if (e.t === 12 || (ph2 && e.t === 52)) { const n = ph2 ? 8 : 6, off = e.t === 52 ? Math.PI / n : 0; for (let i = 0; i < n; i++) bullet(s, e.x, e.y, off + i * Math.PI * 2 / n, 1.05, { dmg: 9, kind: 'fox', r: 4, home: 0.022, life: 240 }); snd(s, 'shoot'); }
+        if (e.t > 80) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'tails': { // 尾の薙ぎ: 扇に開く光の筋（すきまに入ってよける）
+        const n = ph2 ? 7 : 5, sp = 0.36;
+        if (e.t === 1 || (ph2 && e.t === 34)) { const off = e.t === 34 ? sp / 2 : 0; for (let i = 0; i < n; i++) { const g = e.ang + off + (i - (n - 1) / 2) * sp; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(g) * rayLen(e.x, e.y, g), y2: e.y + Math.sin(g) * rayLen(e.x, e.y, g), w: 10, t: 46, dmg: e.dmg, snd: i === 0 ? 'beam' : undefined }); } }
+        if (e.t > 90) { e.state = 'idle'; e.t = 0; }
+        break;
+      }
+      case 'pounce': { // 跳びかかり: 足もとに印、遅れて降ってくる
+        const times = ph2 ? 3 : 2;
+        if (e.t % 40 === 1 && e.k < times) {
+          e.k++;
+          const tx = clamp(p.x, RX0 + 16, RX1 - 16), ty = clamp(p.y, RY0 + 16, RY1 - 16);
+          warn(s, { kind: 'circle', x: tx, y: ty, r: 30, t: 38, dmg: e.dmg, snd: 'slam', owner: e.uid, then: () => { if (!e.dead) { fx(s, 'dash', { x1: e.x, y1: e.y, x2: tx, y2: ty }); e.x = tx; e.y = ty; s.shake = 8; } } });
+        }
+        if (e.t > times * 40 + 30) { e.state = 'idle'; e.t = 0; }
+        break;
+      }
+      case 'nine': // 怒り: 九本の尾がまわりながら何度も薙ぐ
+        if (e.t % 26 === 1 && e.t < 110) { for (let i = 0; i < 9; i++) { const g = e.ang + i * Math.PI * 2 / 9; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(g) * rayLen(e.x, e.y, g), y2: e.y + Math.sin(g) * rayLen(e.x, e.y, g), w: 9, t: 40, dmg: e.dmg, snd: i === 0 ? 'beam' : undefined }); } e.ang += Math.PI / 9; }
+        if (e.t > 150) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'call':
+        if (e.t > 40) { e.state = 'idle'; e.t = 0; }
         break;
     }
   },

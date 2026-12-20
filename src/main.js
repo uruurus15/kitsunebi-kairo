@@ -65,7 +65,7 @@ $('ver').textContent = 'v' + VERSION;
 
 function updateTitle() {
   const b = save.best;
-  $('title-info').innerHTML = `手持ちの鈴 <b>${save.bells}</b>` + (save.runs ? `　挑戦 ${save.runs} 回・踏破 ${save.wins} 回` : '') + (vowMul(save.vows) > 1 ? `<br>誓い ${VOWS.filter(v => save.vows[v.id]).length} つ（鈴 ×${vowMul(save.vows).toFixed(2)}）` : '') + (b ? `<br>いちばん奥：${AREAS[b.area].name} ${b.roomNo + 1}部屋目` : '');
+  $('title-info').innerHTML = `手持ちの鈴 <b>${save.bells}</b>` + (save.runs ? `　挑戦 ${save.runs} 回・踏破 ${save.wins} 回` : '') + (vowMul(save.vows) > 1 ? `<br>誓い ${VOWS.filter(v => save.vows[v.id]).length} つ（鈴 ×${vowMul(save.vows).toFixed(2)}）` : '') + (b ? `<br>いちばん奥：${b.deepWin ? '奥の院を踏破' + (save.deepWins > 1 ? `（${save.deepWins}回）` : '') : b.win && b.area < 3 ? '本殿を踏破' : AREAS[b.area].name + ' ' + (b.roomNo + 1) + '部屋目'}` : '');
 }
 
 // ---------- 祠（ずっと残る強化） ----------
@@ -119,15 +119,17 @@ function endRun() {
   save.runs++; if (s.over === 'win') save.wins++;
   const vm = vowMul(s.vows), vowBonus = Math.round(s.bells * (vm - 1));
   save.bells += s.bells + vowBonus;
-  const deep = s.over === 'win' ? 99 : s.area * 10 + s.roomNo;
-  const prev = save.best ? (save.best.win ? 99 : save.best.area * 10 + save.best.roomNo) : -1;
+  const score = b => b.deepWin ? 200 : b.win && b.area < 3 ? 99 : b.area >= 3 ? 100 + b.roomNo : b.area * 10 + b.roomNo;
+  if (s.deepWin) save.deepWins = (save.deepWins || 0) + 1;
+  const cur = { area: s.area, roomNo: s.roomNo, win: s.over === 'win', deepWin: !!s.deepWin };
+  const deep = score(cur), prev = save.best ? score(save.best) : -1;
   let rec = false;
-  if (deep > prev) { save.best = { area: s.area, roomNo: s.roomNo, win: s.over === 'win' }; rec = true; }
+  if (deep > prev) { save.best = cur; rec = true; }
   writeSave();
-  const where = s.over === 'win' ? '本殿の奥まで' : `${AREAS[s.area].name}・${s.room.kind === 'boss' ? 'ボスの間' : s.room.kind === 'shop' ? '店' : (s.roomNo + 1) + '部屋目'}`;
+  const where = s.deepWin ? '奥の院の奥まで' : s.over === 'win' ? '本殿の奥まで（帰還）' : `${AREAS[s.area].name}・${s.room.kind === 'boss' ? 'ボスの間' : s.room.kind === 'shop' ? '店' : (s.roomNo + 1) + '部屋目'}`;
   const m = Math.floor(sm.time / 60), sec = Math.floor(sm.time % 60);
   $('res-body').innerHTML = `
-    <div class="rtitle">${s.over === 'win' ? '回廊を抜けた！' : s.over === 'quit' ? '引き返した' : '力尽きた…'}</div>
+    <div class="rtitle">${s.deepWin ? '奥の院を抜けた！' : s.over === 'win' ? '回廊を抜けた！' : s.over === 'quit' ? '引き返した' : '力尽きた…'}</div>
     <table>
       <tr><th>たどり着いた所</th><td>${where}</td></tr>
       <tr><th>くぐった部屋</th><td>${sm.rooms}</td></tr>

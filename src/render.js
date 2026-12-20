@@ -5,6 +5,7 @@ import { SPIRITS } from './data.js';
 const TH = {
   bamboo: { floor: '#4a5a3a', floor2: '#55663f', line: '#3c4a30', wall: '#1d2a18', wall2: '#2c3d22', obs: '#3f6a2a', obs2: '#6a9a3a', dark: 0.22, glow: [255, 220, 150] },
   grave: { floor: '#3e4048', floor2: '#474a54', line: '#33353c', wall: '#16171c', wall2: '#24262e', obs: '#6a6c78', obs2: '#9a9caa', dark: 0.45, glow: [170, 200, 255] },
+  moon: { floor: '#353c54', floor2: '#3d4560', line: '#2a3046', wall: '#0a0c16', wall2: '#1a2034', obs: '#5a6480', obs2: '#dce4f4', dark: 0.42, glow: [190, 210, 255] },
   shrine: { floor: '#5a2a22', floor2: '#682f26', line: '#46201a', wall: '#1a0c0a', wall2: '#3a1410', obs: '#8a2a20', obs2: '#c8483a', dark: 0.34, glow: [255, 190, 120] },
 };
 function hash(x, y, k = 0) { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -35,6 +36,9 @@ export function createRenderer(canvas) {
     } else if (s.room.theme === 'grave') {
       for (let y = RY0; y < RY1; y += 16) for (let x = RX0; x < RX1; x += 16) { g.fillStyle = hash(x, y) > 0.6 ? t.floor2 : t.floor; g.fillRect(x, y, 16, 16); g.fillStyle = t.line; g.fillRect(x, y, 16, 1); g.fillRect(x, y, 1, 16); }
       for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(80,100,70,0.4)'; g.fillRect(RX0 + hash(i, 3) * (RX1 - RX0), RY0 + hash(i, 4) * (RY1 - RY0), 3, 2); }
+    } else if (s.room.theme === 'moon') {
+      for (let y = RY0; y < RY1; y += 20) for (let x = RX0 + ((y / 20) % 2) * 12; x < RX1; x += 24) { g.fillStyle = hash(x, y) > 0.5 ? t.floor2 : t.floor; g.fillRect(x + 1, y + 1, 22, 18); }
+      for (let i = 0; i < 90; i++) { g.fillStyle = hash(i, 7) > 0.5 ? 'rgba(230,240,255,0.5)' : 'rgba(200,215,240,0.3)'; g.fillRect(RX0 + hash(i, 5) * (RX1 - RX0), RY0 + hash(i, 6) * (RY1 - RY0), 2, 1); }
     } else {
       for (let x = RX0; x < RX1; x += 24) { g.fillStyle = (x / 24) % 2 ? t.floor2 : t.floor; g.fillRect(x, RY0, 24, RY1 - RY0); g.fillStyle = t.line; g.fillRect(x, RY0, 1, RY1 - RY0); }
       for (let y = RY0; y < RY1; y += 3) { g.fillStyle = 'rgba(0,0,0,0.05)'; g.fillRect(RX0, y, RX1 - RX0, 1); }
@@ -48,6 +52,10 @@ export function createRenderer(canvas) {
       for (let y = RY0; y < VH; y += 7) for (const x of [4, 12, VW - 16, VW - 8]) { g.fillStyle = hash(x, y) > 0.5 ? '#3f6a2a' : '#4f7a32'; g.fillRect(x, y, 3, 7); }
     } else if (s.room.theme === 'grave') {
       for (let x = 6; x < VW; x += 26) { g.fillStyle = '#4a4c56'; g.fillRect(x, 10, 12, 18); g.fillStyle = '#5c5e6a'; g.fillRect(x, 10, 12, 3); }
+    } else if (s.room.theme === 'moon') {
+      const mg = g.createRadialGradient(400, 2, 4, 400, 2, 40); mg.addColorStop(0, 'rgba(240,245,255,0.95)'); mg.addColorStop(0.35, 'rgba(220,230,255,0.6)'); mg.addColorStop(1, 'rgba(180,200,255,0)');
+      g.fillStyle = mg; g.fillRect(360, 0, 80, RY0 - 6);
+      for (let x = 4; x < VW; x += 30) { if (x > 370 && x < 430) continue; const h = 14 + hash(x, 4) * 12; g.fillStyle = '#141a2c'; g.beginPath(); g.moveTo(x, RY0 - 6); g.lineTo(x + 7, RY0 - 6 - h); g.lineTo(x + 14, RY0 - 6); g.fill(); g.fillStyle = 'rgba(220,230,250,0.7)'; g.fillRect(x + 6, RY0 - 6 - h, 2, 2); }
     } else {
       for (let x = 10; x < VW; x += 40) { g.fillStyle = '#a02a20'; g.fillRect(x, 0, 8, RY0 - 6); g.fillStyle = '#c84030'; g.fillRect(x, 0, 2, RY0 - 6); }
       g.fillStyle = '#e8dcc0'; for (let x = 18; x < VW - 30; x += 40) g.fillRect(x + 4, 6, 24, 20);
@@ -97,6 +105,7 @@ export function createRenderer(canvas) {
       const x = RX0 + Math.random() * (RX1 - RX0), y = RY0 + Math.random() * (RY1 - RY0);
       if (s.room.theme === 'bamboo') P({ x, y: RY0, vx: 0.3, vy: 0.4, life: 300, color: 'rgba(150,190,90,0.6)', size: 2, drag: 1, leaf: true });
       else if (s.room.theme === 'grave') P({ x, y, vx: 0, vy: -0.1, life: 160, color: 'rgba(150,200,255,0.5)', size: 1, add: true, drag: 1 });
+      else if (s.room.theme === 'moon') P({ x, y: RY0, vx: 0.15, vy: 0.35, life: 320, color: 'rgba(235,242,255,0.8)', size: 1, drag: 1 });
       else P({ x, y: RY1, vx: (Math.random() - 0.5) * 0.2, vy: -0.4, life: 220, color: 'rgba(255,170,90,0.7)', size: 1, add: true, drag: 1 });
     }
   }
@@ -155,6 +164,10 @@ export function createRenderer(canvas) {
       // ごほうびの印
       if (d.reward || d.kind === 'shop' || d.kind === 'boss') drawRewardIcon(X, RY0 - 13, d, open);
       if (d.trial) { ctx.fillStyle = '#f0d8ff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('試し', X, RY0 + 9); ctx.textAlign = 'left'; }
+      if (d.kind === 'home' || d.deep) {
+        ctx.fillStyle = d.deep ? '#c8dcff' : '#ffe8b0'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(d.deep ? '奥の院へ' : '帰る（踏破）', X, RY0 + 9); ctx.textAlign = 'left';
+        if (d.kind === 'home') { ctx.globalAlpha = open ? 1 : 0.55; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(X, RY0 - 13, 7, 0, 6.28); ctx.fill(); ctx.fillStyle = '#ffd070'; ctx.fillRect(X - 3, RY0 - 15, 6, 5); ctx.fillStyle = '#7a3a1a'; ctx.fillRect(X - 3, RY0 - 17, 6, 2); ctx.fillRect(X - 3, RY0 - 10, 6, 1); ctx.globalAlpha = 1; }
+      }
     }
   }
   function drawRewardIcon(X, Y, d, open) {
@@ -187,6 +200,11 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#6a6c78'; ctx.fillRect(o.x, o.y, o.w, Math.min(6, o.h));
       ctx.fillStyle = '#7e808c'; ctx.fillRect(o.x, o.y, o.w, 1);
       ctx.fillStyle = 'rgba(90,120,80,0.5)'; for (let i = 0; i < o.w * o.h / 60; i++) ctx.fillRect(o.x + hash(i, o.x) * o.w, o.y + hash(i, o.y) * o.h, 2, 2);
+    } else if (t === 'moon') {
+      ctx.fillStyle = '#3a4260'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = '#4a5476'; for (let i = 0; i < o.w * o.h / 50; i++) ctx.fillRect(o.x + hash(i, o.x) * (o.w - 3), o.y + 5 + hash(i, o.y) * (o.h - 7), 3, 2);
+      ctx.fillStyle = '#dce4f4'; ctx.fillRect(o.x, o.y, o.w, Math.min(4, o.h)); ctx.fillStyle = '#ffffff'; ctx.fillRect(o.x + 1, o.y, o.w - 2, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(o.x, o.y + o.h - 2, o.w, 2);
     } else {
       ctx.fillStyle = '#5a1a14'; ctx.fillRect(o.x, o.y, o.w, o.h);
       ctx.fillStyle = '#a82a20'; ctx.fillRect(o.x, o.y, o.w, Math.min(5, o.h));
@@ -381,6 +399,26 @@ export function createRenderer(canvas) {
         ctx.fillRect(X - 30, Y - 6 + sw, 5, 10); ctx.fillRect(X + 25, Y - 6 - sw, 5, 10);
         break;
       }
+      case 'yoko': {
+        const nt = e.phase === 3 ? 9 : e.phase === 2 ? 6 : 3;
+        const dir = right ? 1 : -1, bx = X - dir * 6, by = Y + 2;
+        for (let i = 0; i < nt; i++) { // 尾: 背中側に扇のように広がる
+          const k = nt > 1 ? i / (nt - 1) : 0.5, ang = -Math.PI / 2 - dir * (0.25 + k * 1.15) + Math.sin(frame * 0.06 + i * 1.3) * 0.07, L = 19;
+          const tx = bx + Math.cos(ang) * L, ty = by + Math.sin(ang) * L, cx2 = bx + Math.cos(ang - dir * 0.5) * L * 0.55, cy2 = by + Math.sin(ang - dir * 0.5) * L * 0.55;
+          ctx.strokeStyle = C('#d8deef'); ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(cx2, cy2, tx, ty); ctx.stroke();
+          ctx.strokeStyle = C('#f4f6fc'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(cx2, cy2, tx, ty); ctx.stroke(); ctx.lineCap = 'butt';
+          ctx.fillStyle = '#9ad8ff'; ctx.beginPath(); ctx.arc(tx, ty, 2.2, 0, 6.28); ctx.fill();
+        }
+        ctx.fillStyle = C('#f4f6fc'); ctx.beginPath(); ctx.ellipse(X, Y + 2, 9, 7, 0, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(X + (right ? 4 : -4), Y - 7, 6, 5, 0, 0, 6.28); ctx.fill();
+        const hx = X + (right ? 4 : -4);
+        ctx.beginPath(); ctx.moveTo(hx - 5, Y - 9); ctx.lineTo(hx - 3, Y - 17); ctx.lineTo(hx, Y - 10); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(hx + 5, Y - 9); ctx.lineTo(hx + 3, Y - 17); ctx.lineTo(hx, Y - 10); ctx.fill();
+        ctx.fillStyle = '#c8302a'; ctx.fillRect(hx - 4, Y - 6, 2, 1); ctx.fillRect(hx + 2, Y - 6, 2, 1); ctx.fillRect(hx - 1, Y - 11, 2, 2);
+        ctx.fillStyle = e.phase >= 2 ? '#ff5050' : '#5ad0ff'; ctx.fillRect(hx - 3, Y - 8, 2, 1); ctx.fillRect(hx + 1, Y - 8, 2, 1);
+        if (e.state === 'pounce') { ctx.strokeStyle = 'rgba(160,220,255,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, 15 + Math.sin(frame * 0.5) * 2, 0, 6.28); ctx.stroke(); }
+        break;
+      }
       case 'priest': {
         ctx.fillStyle = C('#1a1424'); ctx.beginPath(); ctx.moveTo(X - 9, Y + 8); ctx.lineTo(X - 5, Y - 8); ctx.lineTo(X + 5, Y - 8); ctx.lineTo(X + 9, Y + 8); ctx.fill();
         ctx.fillStyle = C('#e8e0d0'); ctx.beginPath(); ctx.ellipse(X, Y - 12, 5, 6, 0, 0, 6.28); ctx.fill();
@@ -406,7 +444,7 @@ export function createRenderer(canvas) {
     P({ x: q.x, y: q.y, life: 10, color: col, size: 2, add: true });
   }
   function drawBullet(q) {
-    const col = q.kind === 'feather' ? '#f0f0f0' : q.kind === 'gust' ? 'rgba(200,240,255,0.7)' : q.kind === 'dark' ? '#b070ff' : q.kind === 'ring' ? '#ffb060' : '#ff7070';
+    const col = q.kind === 'feather' ? '#f0f0f0' : q.kind === 'gust' ? 'rgba(200,240,255,0.7)' : q.kind === 'dark' ? '#b070ff' : q.kind === 'fox' ? '#70c8ff' : q.kind === 'ring' ? '#ffb060' : '#ff7070';
     if (q.kind === 'gust') { ctx.strokeStyle = col; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r - i * 3, frame * 0.3 + i, frame * 0.3 + i + 4); ctx.stroke(); } return; }
     if (q.kind === 'feather') { const a = Math.atan2(q.vy, q.vx); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x - Math.cos(a) * 4, q.y - Math.sin(a) * 4); ctx.lineTo(q.x + Math.cos(a) * 3, q.y + Math.sin(a) * 3); ctx.stroke(); return; }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, q.r + 1, 0, 6.28); ctx.fill();

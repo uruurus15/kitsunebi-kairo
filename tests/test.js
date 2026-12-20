@@ -14,7 +14,7 @@ const METAS = {
   '強化いっぱい・誓い3つ': { hp: 4, atk: 4, cast: 1, dash: 1, revive: 2, start: 1, vows: { tough: true, fierce: true, swift: true } },
 };
 for (const [label, meta] of Object.entries(METAS)) {
-  let wins = 0, roomsSum = 0, areaReach = [0, 0, 0], bossDeaths = 0, timeSum = 0, bells = 0;
+  let wins = 0, deepIn = 0, deepWins = 0, roomsSum = 0, areaReach = [0, 0, 0, 0], bossDeaths = 0, timeSum = 0, bells = 0;
   const deathAt = {};
   for (let i = 0; i < N; i++) {
     const s = newRun(meta, 1000 + i * 7919);
@@ -32,12 +32,13 @@ for (const [label, meta] of Object.entries(METAS)) {
       }
     } catch (e) { NG(label, 'exception', e.stack); }
     const sm = summary(s);
-    if (s.over === 'win') wins++;
+    if (s.over === 'win' && !s.deep) wins++;
+    if (s.deep) { deepIn++; if (s.deepWin) deepWins++; }
     roomsSum += sm.rooms; timeSum += sm.time; bells += sm.bells;
     areaReach[s.area]++;
     if (s.over === 'dead') { const key = `${s.area + 1}-${s.roomNo + 1}${s.room.kind === 'boss' ? '(主)' : ''}`; deathAt[key] = (deathAt[key] || 0) + 1; if (s.room.kind === 'boss') bossDeaths++; }
   }
-  console.log(`${label}: 踏破 ${wins}/${N}  平均部屋 ${(roomsSum / N).toFixed(1)}  平均時間 ${(timeSum / N / 60).toFixed(1)}分  平均鈴 ${(bells / N).toFixed(1)}  到達エリア ${areaReach.join('/')}  ボスで倒れた ${bossDeaths}`);
+  console.log(`${label}: 踏破 ${wins + deepIn}/${N}（奥の院へ ${deepIn}・抜けた ${deepWins}）  平均部屋 ${(roomsSum / N).toFixed(1)}  平均時間 ${(timeSum / N / 60).toFixed(1)}分  平均鈴 ${(bells / N).toFixed(1)}  到達エリア ${areaReach.join('/')}  ボスで倒れた ${bossDeaths}`);
   console.log('   倒れた場所', Object.entries(deathAt).sort().map(([k, v]) => `${k}:${v}`).join(' '));
 }
 console.log(ng ? `\n${ng} NG` : '\nall OK');
