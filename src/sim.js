@@ -726,16 +726,18 @@ const BOSS_AI = {
   tengu(s, e, d, a, slow) {
     const p = s.p;
     if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
-    const ph2 = e.phase === 2;
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
     if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
     switch (e.state) {
       case 'idle': {
         if (!e.tx || Math.hypot(e.tx - e.x, e.ty - e.y) < 4) { e.tx = 80 + rnd(s) * 320; e.ty = 70 + rnd(s) * 100; }
         moveToward(s, e, e.tx, e.ty, 1.2 * slow);
-        if (e.t > (ph2 ? 50 : 70)) {
+        if (e.t > (ph3 ? 38 : ph2 ? 50 : 70)) {
           const r = rnd(s);
           e.t = 0;
-          if (r < 0.38) { e.state = 'fan'; e.k = 0; }
+          if (ph3 && r < 0.3) { e.state = 'storm'; e.k = 0; e.ang = a; }
+          else if (r < 0.38) { e.state = 'fan'; e.k = 0; }
           else if (r < 0.7) { e.state = 'swoopAim'; e.ang = a; const L = 420; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(a) * L, y2: e.y + Math.sin(a) * L, w: 26, t: 40, dmg: 0 }); }
           else if (r < 0.88 || !ph2) { e.state = 'gust'; }
           else { e.state = 'ring'; e.k = 0; }
@@ -757,6 +759,11 @@ const BOSS_AI = {
         if (e.t === 10) { for (let i = 0; i < (ph2 ? 4 : 3); i++) bullet(s, e.x, e.y, a + (i - 1) * 0.9, 0.9, { dmg: 9, kind: 'gust', r: 9, home: 0.035, life: 280, cut: false, wall: false }); snd(s, 'wind'); }
         if (e.t > 40) { e.state = 'idle'; e.t = 0; }
         break;
+      case 'storm': // 怒り: まん中に舞い上がり、羽を渦に撒く
+        moveToward(s, e, 240, 120, 2.2);
+        if (e.t > 20 && e.t % 6 === 0) { for (let i = 0; i < 3; i++) bullet(s, e.x, e.y, e.ang + i * Math.PI * 2 / 3, 1.7, { dmg: 7, kind: 'feather', r: 3 }); e.ang += 0.33; if (e.t % 24 === 0) snd(s, 'wind'); }
+        if (e.t > 130) { e.state = 'idle'; e.t = 0; e.tx = 0; }
+        break;
       case 'ring':
         if (e.t % 26 === 1) { const off = e.k * 0.2; for (let i = 0; i < 16; i++) bullet(s, e.x, e.y, off + i * Math.PI / 8, 1.6, { dmg: 8, kind: 'feather', r: 3 }); snd(s, 'shoot'); e.k++; }
         if (e.k >= 2) { e.state = 'idle'; e.t = 0; }
@@ -766,15 +773,22 @@ const BOSS_AI = {
   gasha(s, e, d, a, slow) {
     const p = s.p;
     if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); s.shake = 12; }
-    const ph2 = e.phase === 2;
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
     if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
     switch (e.state) {
       case 'idle':
         if (d > 60) moveToward(s, e, p.x, p.y, 0.4 * slow);
-        if (e.t > (ph2 ? 45 : 65)) {
+        if (e.t > (ph3 ? 36 : ph2 ? 45 : 65)) {
           e.t = 0;
           const r = rnd(s);
-          if (r < 0.35) { e.state = 'act'; warn(s, { kind: 'circle', x: p.x, y: p.y, r: 44, t: 52, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 12; } }); if (ph2) s.later.push({ t: 26, f: () => warn(s, { kind: 'circle', x: s.p.x, y: s.p.y, r: 40, t: 50, dmg: e.dmg, snd: 'slam' }) }); }
+          if (ph3 && r < 0.3) { // 怒り: 左右を順に薙ぎ払う（まん中を越えて逃げる）
+            e.state = 'act';
+            const first = p.x < 240;
+            warn(s, { kind: 'rect', x: first ? RX0 : 240, y: RY0, w: first ? 240 - RX0 : RX1 - 240, h: RY1 - RY0, t: 50, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 12; } });
+            s.later.push({ t: 40, f: () => warn(s, { kind: 'rect', x: first ? 240 : RX0, y: RY0, w: first ? RX1 - 240 : 240 - RX0, h: RY1 - RY0, t: 50, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 12; } }) });
+          }
+          else if (r < 0.35) { e.state = 'act'; warn(s, { kind: 'circle', x: p.x, y: p.y, r: 44, t: 52, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 12; } }); if (ph2) s.later.push({ t: 26, f: () => warn(s, { kind: 'circle', x: s.p.x, y: s.p.y, r: 40, t: 50, dmg: e.dmg, snd: 'slam' }) }); }
           else if (r < 0.62) { const left = p.x < e.x; e.state = 'act'; warn(s, { kind: 'rect', x: left ? RX0 : e.x, y: RY0, w: left ? e.x - RX0 : RX1 - e.x, h: RY1 - RY0, t: 60, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 14; } }); }
           else if (r < 0.85 || !ph2) {
             e.state = 'act';
@@ -796,15 +810,17 @@ const BOSS_AI = {
   priest(s, e, d, a, slow) {
     const p = s.p;
     if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
-    const ph2 = e.phase === 2;
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
     if (e.alpha > 0.5 && d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
     switch (e.state) {
       case 'idle':
         moveToward(s, e, 240 + Math.cos(e.t * 0.02) * 60, 110 + Math.sin(e.t * 0.03) * 30, 0.8 * slow);
-        if (e.t > (ph2 ? 40 : 60)) {
+        if (e.t > (ph3 ? 32 : ph2 ? 40 : 60)) {
           e.t = 0; e.k = 0;
           const r = rnd(s);
-          if (r < 0.32) { e.state = 'spiral'; e.ang = rnd(s) * 6.28; }
+          if (ph3 && r < 0.28) { e.state = 'eclipse'; e.ang = rnd(s) * 6.28; }
+          else if (r < 0.32) { e.state = 'spiral'; e.ang = rnd(s) * 6.28; }
           else if (r < 0.58) { e.state = 'fade'; }
           else if (r < 0.82 || !ph2) {
             e.state = 'seal';
@@ -828,6 +844,10 @@ const BOSS_AI = {
         if (e.t > 22) e.alpha = Math.min(1, (e.t - 22) / 18);
         if (e.t === 42) { const n = ph2 ? 24 : 18; for (let i = 0; i < n; i++) bullet(s, e.x, e.y, i * Math.PI * 2 / n, 1.7, { dmg: 8, kind: 'dark', r: 3 }); snd(s, 'shoot'); }
         if (e.t > 60) { e.alpha = 1; e.state = 'idle'; e.t = 0; }
+        break;
+      case 'eclipse': // 怒り: 四方の闇の帯がゆっくり回る
+        if (e.t % 4 === 0) { for (let i = 0; i < 4; i++) bullet(s, e.x, e.y, e.ang + i * Math.PI / 2, 1.3, { dmg: 8, kind: 'dark', r: 3 }); e.ang += (e.t < 70 ? 0.06 : -0.06); if (e.t % 20 === 0) snd(s, 'shoot'); }
+        if (e.t > 140) { e.state = 'idle'; e.t = 0; }
         break;
       case 'seal':
         if (e.t > 70) { e.state = 'idle'; e.t = 0; }

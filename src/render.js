@@ -284,6 +284,7 @@ export function createRenderer(canvas) {
       ctx.restore();
       if (frame % 5 === 0) P({ x: X + (Math.random() - 0.5) * e.r * 2, y: Y + e.r * 0.5, vx: 0, vy: -0.6 - Math.random() * 0.5, life: 30, color: '#ffd860', size: 1, add: true, drag: 1 });
     }
+    if (e.isBoss && e.phase === 3 && !e.dead) { const k = 0.25 + 0.15 * Math.sin(frame * 0.25); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(X, Y, 2, X, Y, e.r * 2.2); g.addColorStop(0, `rgba(255,60,30,${k})`); g.addColorStop(1, 'rgba(255,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, e.r * 2.2, 0, 6.28); ctx.fill(); ctx.restore(); if (frame % 3 === 0) P({ x: X + (Math.random() - 0.5) * e.r * 2, y: Y + e.r * 0.3, vx: 0, vy: -1 - Math.random(), life: 24, color: '#ff5030', size: 1.5, add: true, drag: 1 }); }
     ctx.save();
     if (e.alpha !== undefined) ctx.globalAlpha = Math.max(0, e.alpha);
     if (e.isBoss && e.dead) { ctx.globalAlpha = Math.max(0, 1 - (s.room.deadT || 0) / 80); }
@@ -371,7 +372,7 @@ export function createRenderer(canvas) {
         ctx.fillStyle = C('#d8d4c8'); ctx.beginPath(); ctx.arc(X, Y - 10, 16, 0, 6.28); ctx.fill();
         ctx.fillStyle = C('#bab6aa'); ctx.fillRect(X - 10, Y + 2, 20, 10);
         ctx.fillStyle = '#1a1014'; ctx.beginPath(); ctx.arc(X - 6, Y - 12, 4.5, 0, 6.28); ctx.arc(X + 6, Y - 12, 4.5, 0, 6.28); ctx.fill();
-        ctx.fillStyle = e.phase === 2 ? '#ff4040' : '#7ad0ff'; ctx.fillRect(X - 7, Y - 13, 2, 2); ctx.fillRect(X + 5, Y - 13, 2, 2);
+        ctx.fillStyle = e.phase >= 2 ? '#ff4040' : '#7ad0ff'; ctx.fillRect(X - 7, Y - 13, 2, 2); ctx.fillRect(X + 5, Y - 13, 2, 2);
         ctx.fillStyle = '#1a1014'; ctx.fillRect(X - 1, Y - 6, 2, 3);
         ctx.fillStyle = C('#e8e4d8'); for (let i = -2; i <= 2; i++) ctx.fillRect(X + i * 4 - 1, Y + 2, 2, 4);
         // 腕
@@ -470,7 +471,7 @@ export function createRenderer(canvas) {
       const w = 220, x = (VW - w) / 2, y = VH - 9;
       ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 2, y - 2, w + 4, 7);
       ctx.fillStyle = '#3a1010'; ctx.fillRect(x, y, w, 3);
-      ctx.fillStyle = b.phase === 2 ? '#ff6040' : '#e8c050'; ctx.fillRect(x, y, Math.round(w * Math.max(0, b.hp) / b.maxHp), 3);
+      ctx.fillStyle = b.phase === 3 ? (frame % 20 < 10 ? '#ff2020' : '#ff8040') : b.phase === 2 ? '#ff6040' : '#e8c050'; ctx.fillRect(x, y, Math.round(w * Math.max(0, b.hp) / b.maxHp), 3);
     }
   }
 
