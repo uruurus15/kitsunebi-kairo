@@ -148,6 +148,7 @@ export function createRenderer(canvas) {
     ctx.restore();
     drawLight(s);
     ctx.save(); ctx.translate(ox, oy); ctx.globalCompositeOperation = 'lighter';
+    drawWisps(s);
     for (const q of parts) if (q.add) drawPart(q, s);
     ctx.restore();
     // 数字
@@ -275,6 +276,26 @@ export function createRenderer(canvas) {
   }
 
   // ---------- 狐の巫女 ----------
+  // 加護をくれた精霊が小さな光になって主人公のまわりを回る（加護が多い精霊ほど大きく明るい）
+  const wispTrail = {};
+  function drawWisps(s) {
+    if (!s.boonLog || !s.boonLog.length || s.over) return;
+    const cnt = {};
+    for (const b of s.boonLog) if (SPIRITS[b.spirit]) cnt[b.spirit] = (cnt[b.spirit] || 0) + 1;
+    const ids = Object.keys(cnt), n = ids.length, p = s.p;
+    ids.forEach((id, i) => {
+      const a = frame * 0.035 + i / n * Math.PI * 2, rr = 15 + Math.sin(frame * 0.05 + i) * 2;
+      const x = p.x + Math.cos(a) * rr, y = p.y - 4 + Math.sin(a) * rr * 0.55 + Math.sin(frame * 0.09 + i * 2) * 1.5;
+      const tr = wispTrail[id] || (wispTrail[id] = []); tr.push([x, y]); if (tr.length > 7) tr.shift();
+      const col = SPIRITS[id].color, k = Math.min(1, 0.6 + cnt[id] * 0.12), sz = 2.2 + Math.min(2.4, cnt[id] * 0.45);
+      ctx.fillStyle = col;
+      tr.forEach(([tx, ty], j) => { ctx.globalAlpha = (j + 1) / tr.length * 0.55 * k; ctx.beginPath(); ctx.arc(tx, ty, sz * (0.4 + j / tr.length * 0.5), 0, 6.28); ctx.fill(); });
+      const g = ctx.createRadialGradient(x, y, 0, x, y, sz * 4); g.addColorStop(0, col); g.addColorStop(0.4, col + '88'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.9 * k; ctx.fillStyle = g; ctx.fillRect(x - sz * 4, y - sz * 4, sz * 8, sz * 8);
+      ctx.globalAlpha = k; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, sz * 0.8, 0, 6.28); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, sz * 0.4, 0, 6.28); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
   function drawPlayer(s) {
     const p = s.p;
     if (p.inv > 0 && p.dashT === 0 && Math.floor(p.inv / 3) % 2 === 0 && p.hurtT === 0 && p.inv < 50) { /* 点滅 */ if (frame % 2) return; }
