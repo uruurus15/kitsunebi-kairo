@@ -1,0 +1,798 @@
+// sim.js — 1回の挑戦（ラン）の進行。60Hz 固定・DOM 非依存
+import { RX0, RX1, RY0, RY1, K, rnd, rint, pick, shuffle, clamp, dist, angTo, angDiff, collideRoom, blocked, circleRect, sight, fx, snd } from './core.js';
+import { ENEMIES, BOSSES, AREAS, ROOMS_PER_AREA, SPIRITS, RARITY } from './data.js';
+
+export { K };
+
+const LAYOUTS = [
+  [],
+  [[120, 100, 24, 24], [336, 100, 24, 24], [120, 176, 24, 24], [336, 176, 24, 24]],
+  [[214, 118, 52, 40]],
+  [[96, 140, 92, 14], [292, 140, 92, 14]],
+  [[80, 90, 20, 20], [380, 90, 20, 20], [230, 140, 20, 20], [150, 190, 16, 16], [314, 190, 16, 16]],
+  [[112, 80, 16, 76], [352, 80, 16, 76]],
+  [[196, 96, 88, 12], [196, 180, 88, 12]],
+  [[60, 120, 40, 40], [380, 120, 40, 40], [224, 84, 32, 20]],
+];
+const DOOR_X2 = [168, 312];
+
+// ---------------- 開始 ----------------
+export function newRun(meta = {}, seed = 1) {
+  const lv = id => meta[id] || 0;
+  const maxHp = 60 + 10 * lv('hp');
+  const s = {
+    seed: seed >>> 0 || 1, fx: [], f: 0, timeF: 0, prevIn: 0, hitstop: 0, shake: 0,
+    area: 0, roomNo: 0, meta: Object.assign({}, meta),
+    p: {
+      x: 240, y: 232, r: 6, face: -Math.PI / 2, hp: maxHp, maxHp, inv: 0, hurtT: 0, kx: 0, ky: 0,
+      dashT: 0, dashAng: 0, dashN: 1 + lv('dash'), dashMax: 1 + lv('dash'), dashCd: 0,
+      atkT: 0, atkLen: 0, combo: 0, queued: false, swingId: 0, atkAng: 0,
+      spT: 0, spCd: 0, spId: 0, castN: 2 + lv('cast'), castMax: 2 + lv('cast'), castCd: 0,
+      shield: false, revive: lv('revive'), dmgMul: 1 + 0.08 * lv('atk'), stones: 0, moving: false,
+    },
+    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0 }, boonLog: [],
+    gold: 0, bells: 0, kills: 0, roomsCleared: 0,
+    enemies: [], bullets: [], shots: [], zones: [], warns: [], picks: [], nums: [], later: [],
+    room: null, pend: null, over: null, uid: 1, banner: null,
+  };
+  enterRoom(s, { kind: 'combat', reward: 'boon', spirit: pickSpirit(s) });
+  if (lv('start')) s.pend = offerBoons(s, pickSpirit(s));
+  return s;
+}
+
+function pickSpirit(s) { return pick(s, Object.keys(SPIRITS)); }
+
+// ---------------- 部屋 ----------------
+function enterRoom(s, door) {
+  const A = AREAS[s.area];
+  const lay = door.kind === 'combat' ? pick(s, LAYOUTS) : [];
+  s.room = {
+    kind: door.kind, reward: door.reward, spirit: door.spirit, theme: A.theme,
+    obs: lay.map(([x, y, w, h]) => ({ x, y, w, h, kind: pick(s, [0, 1, 2]) })),
+    waves: [], wave: 0, waveT: 0, cleared: false, doors: [], open: false, rewardTaken: false, t: 0, shop: [],
+  };
+  s.enemies = []; s.bullets = []; s.shots = []; s.zones = []; s.warns = []; s.picks = []; s.later = []; s.boss = null;
+  const p = s.p;
+  p.x = 240; p.y = 232; p.dashT = 0; p.atkT = 0; p.spT = 0; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 30);
+  if (door.kind === 'combat') {
+    const budget = A.budget[s.roomNo] * (1 + 0.04 * s.roomNo);
+    s.room.waves = planWaves(s, budget);
+  } else if (door.kind === 'shop') {
+    s.room.shop = [
+      { x: 150, y: 132, item: 'heal', price: 40, sold: false },
+      { x: 210, y: 132, item: 'boon', price: 110, sold: false, spirit: pickSpirit(s) },
+      { x: 270, y: 132, item: 'stone', price: 85, sold: false },
+      { x: 330, y: 132, item: 'hpUp', price: 75, sold: false },
+    ];
+    s.room.cleared = true; s.room.rewardTaken = true; openDoors(s);
+  } else if (door.kind === 'boss') {
+    s.room.bossT = 0;
+  }
+  s.banner = { area: A.name, room: s.roomNo, kind: door.kind, t: 120 };
+}
+
+function planWaves(s, budget) {
+  const A = AREAS[s.area];
+  const nW = budget >= 12 ? 3 : 2, waves = [];
+  for (let w = 0; w < nW; w++) {
+    let b = budget / nW * (w === nW - 1 ? 1.25 : 0.9);
+    const list = [];
+    while (b > 0.9 && list.length < 7) {
+      const ok = A.enemies.filter(id => ENEMIES[id].cost <= b + 0.5);
+      if (!ok.length) break;
+      const id = pick(s, ok);
+      list.push(id); b -= ENEMIES[id].cost;
+    }
+    waves.push(list);
+  }
+  return waves;
+}
+
+function freeSpot(s, r, far, tries = 60) {
+  for (let i = 0; i < tries; i++) {
+    const x = RX0 + 20 + rnd(s) * (RX1 - RX0 - 40), y = RY0 + 20 + rnd(s) * (RY1 - RY0 - 60);
+    if (blocked(s, x, y, r + 4)) continue;
+    if (far && Math.hypot(x - s.p.x, y - s.p.y) < far) continue;
+    return { x, y };
+  }
+  return { x: 240, y: 110 };
+}
+
+function spawnEnemy(s, id, at, delay = 50) {
+  const d = ENEMIES[id], A = AREAS[s.area];
+  const pos = at || freeSpot(s, d.r, 95);
+  const e = {
+    uid: s.uid++, id, x: pos.x, y: pos.y, r: d.r, hp: Math.round(d.hp * A.hpMul), maxHp: Math.round(d.hp * A.hpMul), spd: d.speed, dmg: Math.round(d.dmg * A.dmgMul),
+    ai: d.ai, t: rint(s, 0, 60), state: 'idle', spawnT: delay, flash: 0, kx: 0, ky: 0, burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: !!d.heavy, gold: d.gold,
+  };
+  s.enemies.push(e);
+  return e;
+}
+
+function spawnBoss(s) {
+  const id = AREAS[s.area].boss, d = BOSSES[id];
+  const e = {
+    uid: s.uid++, id, isBoss: true, x: 240, y: 100, r: d.r, hp: d.hp, maxHp: d.hp, spd: 0, dmg: d.dmg, ai: id, t: 60, state: 'idle', spawnT: 60, flash: 0, kx: 0, ky: 0,
+    burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: true, gold: 0, alpha: 1, phase: 1,
+  };
+  s.enemies.push(e);
+  s.boss = e;
+  snd(s, 'roar'); s.shake = 14;
+}
+
+function openDoors(s) {
+  const r = s.room;
+  r.open = true;
+  if (r.kind === 'combat' && s.roomNo < 4) {
+    const pool = ['boon', 'boon', 'boon', 'gold', 'heal', 'stone', 'bells'];
+    const a = pick(s, pool);
+    let b = pick(s, pool); let guard = 0;
+    while (b === a && a !== 'boon' && guard++ < 10) b = pick(s, pool);
+    const sa = pickSpirit(s); let sb = pickSpirit(s); guard = 0;
+    while (a === 'boon' && b === 'boon' && sb === sa && guard++ < 10) sb = pickSpirit(s);
+    r.doors = [{ x: DOOR_X2[0], kind: 'combat', reward: a, spirit: sa }, { x: DOOR_X2[1], kind: 'combat', reward: b, spirit: sb }];
+  } else if (r.kind === 'combat') r.doors = [{ x: 240, kind: 'shop' }];
+  else if (r.kind === 'shop') r.doors = [{ x: 240, kind: 'boss' }];
+  else if (r.kind === 'boss') r.doors = s.area < AREAS.length - 1 ? [{ x: 240, kind: 'combat', reward: 'boon', spirit: pickSpirit(s), nextArea: true }] : [];
+  snd(s, 'door');
+}
+
+// ---------------- 毎フレーム ----------------
+export function step(s, input, aim) {
+  s.fx = [];
+  const P = input & ~s.prevIn; s.prevIn = input;
+  if (s.over || s.pend) return;
+  if (s.hitstop > 0) { s.hitstop--; return; }
+  s.f++; s.timeF++;
+  if (s.shake > 0) s.shake--;
+  if (s.banner && --s.banner.t <= 0) s.banner = null;
+  for (let i = s.later.length - 1; i >= 0; i--) { const l = s.later[i]; if (--l.t <= 0) { s.later.splice(i, 1); l.f(); } }
+  const r = s.room; r.t++;
+  updatePlayer(s, input, P, aim);
+  // 波
+  if (r.kind === 'combat' && !r.cleared) {
+    r.waveT++;
+    const alive = s.enemies.filter(e => !e.dead).length;
+    if (r.wave < r.waves.length && (r.wave === 0 && r.t > 30 || alive <= 1 || r.waveT > 60 * 22)) {
+      for (const id of r.waves[r.wave]) spawnEnemy(s, id);
+      r.wave++; r.waveT = 0; snd(s, 'spawn');
+    }
+    if (r.wave >= r.waves.length && alive === 0 && r.t > 60) roomCleared(s);
+  }
+  if (r.kind === 'boss' && !r.cleared) {
+    r.bossT++;
+    if (r.bossT === 50) spawnBoss(s);
+    if (s.boss && s.boss.dead && !r.bossDead) { r.bossDead = true; r.deadT = 0; }
+    if (r.bossDead && ++r.deadT === 90) roomCleared(s);
+  }
+  for (const e of s.enemies) if (!e.dead) updateEnemy(s, e);
+  separate(s);
+  updateShots(s);
+  updateBullets(s);
+  updateZones(s);
+  updateWarns(s);
+  updatePicks(s, P);
+  s.enemies = s.enemies.filter(e => !e.gone);
+  for (const n of s.nums) n.t++;
+  s.nums = s.nums.filter(n => n.t < 40);
+  // 扉
+  if (r.open && r.rewardTaken) {
+    for (const d of r.doors) {
+      if (Math.abs(s.p.x - d.x) < 14 && s.p.y < RY0 + 12) { goDoor(s, d); break; }
+    }
+  }
+}
+
+function goDoor(s, d) {
+  s.roomsCleared++;
+  if (d.nextArea) { s.area++; s.roomNo = 0; }
+  else s.roomNo++;
+  enterRoom(s, d);
+  snd(s, 'step');
+}
+
+function roomCleared(s) {
+  const r = s.room;
+  r.cleared = true;
+  s.bullets = []; s.warns = [];
+  if (r.kind === 'combat') {
+    s.bells += 1;
+    const spot = rewardSpot(s);
+    if (r.reward) s.picks.push({ kind: r.reward, spirit: r.spirit, x: spot.x, y: spot.y, r: 9, t: 0, reward: true });
+    else r.rewardTaken = true;
+    s.gold += 4 + s.area * 2;
+  } else if (r.kind === 'boss') {
+    s.bells += 10 + s.area * 5;
+    if (s.area >= AREAS.length - 1) { s.over = 'win'; snd(s, 'win'); return; }
+    const spot = rewardSpot(s);
+    s.picks.push({ kind: 'heal', x: spot.x, y: spot.y, r: 9, t: 0, reward: true, big: true });
+  }
+  // 落ちている銭を吸い寄せる
+  for (const k of s.picks) if (k.kind === 'coin') k.magnet = true;
+  snd(s, 'clear');
+  fx(s, 'clear', {});
+}
+function rewardSpot(s) {
+  for (const [x, y] of [[240, 150], [240, 200], [200, 170], [280, 170], [240, 110]]) if (!blocked(s, x, y, 12)) return { x, y };
+  return freeSpot(s, 10, 0);
+}
+
+// ---------------- プレイヤー ----------------
+function atkSpeed(s) { return 1 + 0.12 * s.pas.thunder; }
+
+function updatePlayer(s, inp, P, aim) {
+  const p = s.p;
+  if (p.inv > 0) p.inv--;
+  if (p.hurtT > 0) p.hurtT--;
+  if (p.spCd > 0) p.spCd--;
+  const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0), my = ((inp & K.D) ? 1 : 0) - ((inp & K.U) ? 1 : 0);
+  p.moving = !!(mx || my);
+  if (aim !== undefined && aim !== null) p.face = aim;
+  else if ((mx || my) && p.atkT === 0 && p.spT === 0) p.face = Math.atan2(my, mx);
+  // ダッシュの回復
+  if (p.dashN < p.dashMax) { if (++p.dashCd >= 38) { p.dashN++; p.dashCd = 0; } }
+  if (p.castN < p.castMax) { if (++p.castCd >= 210) { p.castN++; p.castCd = 0; snd(s, 'ammo'); } }
+  // ダッシュ
+  if ((P & K.DASH) && p.dashN > 0 && p.dashT === 0) {
+    p.dashAng = (mx || my) ? Math.atan2(my, mx) : p.face;
+    p.dashT = 9; p.dashN--; p.inv = Math.max(p.inv, 13); p.atkT = 0; p.combo = 0; p.queued = false; p.spT = 0;
+    snd(s, 'dash'); dashStart(s);
+  }
+  if (p.dashT > 0) {
+    p.dashT--;
+    p.x += Math.cos(p.dashAng) * 4.6; p.y += Math.sin(p.dashAng) * 4.6;
+    if (s.boons.dash && SPIRITS[s.boons.dash.spirit].elem === 'fire' && p.dashT % 2 === 0) s.zones.push({ kind: 'fire', x: p.x, y: p.y, r: 10, t: 150, dps: 5 * rk(s.boons.dash) });
+    if (p.dashT === 0) dashEnd(s);
+    fx(s, 'after', { x: p.x, y: p.y });
+  } else {
+    const slow = (p.atkT > 0 || p.spT > 0) ? 0.35 : 1;
+    let vx = mx, vy = my;
+    if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
+    p.x += vx * 1.6 * slow + p.kx; p.y += vy * 1.6 * slow + p.ky;
+  }
+  p.kx *= 0.8; p.ky *= 0.8;
+  collideRoom(s, p);
+  // 攻撃
+  const sp = atkSpeed(s);
+  if (p.atkT > 0) {
+    p.atkT--;
+    const el = p.atkLen - p.atkT;
+    if (el >= 3 && el <= 8) swingHits(s);
+    if (p.atkT === 0) {
+      if (p.queued) { p.queued = false; startSwing(s, sp); }
+      else p.combo = 0;
+    }
+  }
+  if (p.dashT === 0 && p.spT === 0) {
+    if (P & K.ATK) {
+      if (p.atkT === 0) startSwing(s, sp);
+      else if (p.atkT < p.atkLen * 0.65) p.queued = true;
+    } else if ((inp & K.ATK) && p.atkT === 0) startSwing(s, sp);
+  }
+  // 大技
+  if ((P & K.SP) && p.spCd === 0 && p.dashT === 0 && p.spT === 0) {
+    p.spT = 16; p.spId++; p.spCd = Math.round(56 / sp); p.atkT = 0; p.combo = 0; p.queued = false;
+    snd(s, 'spin');
+  }
+  if (p.spT > 0) {
+    p.spT--;
+    if (p.spT === 9) specialHits(s);
+  }
+  // 術
+  if ((P & K.CAST) && p.castN > 0 && p.dashT === 0) {
+    p.castN--;
+    const b = s.boons.cast, el = b ? SPIRITS[b.spirit].elem : null;
+    const big = el === 'guard';
+    s.shots.push({ x: p.x + Math.cos(p.face) * 8, y: p.y + Math.sin(p.face) * 8, vx: Math.cos(p.face) * 4.4, vy: Math.sin(p.face) * 4.4, r: big ? 7 : 4, dmg: 26 * (big ? 1 + 0.5 * rk(b) : 1), life: 80, el });
+    snd(s, 'cast');
+  }
+}
+function rk(b) { return RARITY[b.rar].k; }
+function startSwing(s, sp) {
+  const p = s.p;
+  p.combo = p.combo % 3 + 1;
+  p.atkLen = Math.round((p.combo === 3 ? 21 : 16) / sp);
+  p.atkT = p.atkLen; p.swingId++; p.atkAng = p.face;
+  p.kx += Math.cos(p.face) * (p.combo === 3 ? 1.2 : 0.6); p.ky += Math.sin(p.face) * (p.combo === 3 ? 1.2 : 0.6);
+  snd(s, p.combo === 3 ? 'slash3' : 'slash');
+  fx(s, 'swing', { combo: p.combo });
+}
+
+function swingHits(s) {
+  const p = s.p, range = p.combo === 3 ? 36 : 30, half = p.combo === 3 ? 1.25 : 1.05;
+  const base = p.combo === 3 ? 18 : 10;
+  for (const e of s.enemies) {
+    if (e.dead || e.spawnT > 0 || e.hitSwing === p.swingId || e.alpha < 0.5) continue;
+    const d = dist(p, e);
+    if (d - e.r > range) continue;
+    if (d > e.r && Math.abs(angDiff(p.atkAng, angTo(p, e))) > half + e.r / d) continue;
+    e.hitSwing = p.swingId;
+    let dmg = base;
+    const b = s.boons.atk, el = b && SPIRITS[b.spirit].elem;
+    if (el === 'guard') dmg *= 1 + 0.3 * rk(b);
+    hit(s, e, dmg, 'atk', el === 'guard' ? 3.2 : 1.6);
+    if (e.dead) continue;
+    if (el === 'fire') burn(e, 4 * rk(b));
+    if (el === 'frost') frost(e, rk(b));
+    if (el === 'thunder') chain(s, e, 1 + Math.floor(rk(b)), 6 * rk(b));
+  }
+  // 弾を斬る（術の弾ではなく敵の弾）
+  for (const q of s.bullets) if (q.cut !== false && Math.hypot(q.x - p.x, q.y - p.y) < range && Math.abs(angDiff(p.atkAng, Math.atan2(q.y - p.y, q.x - p.x))) < half) { q.dead = true; fx(s, 'pop', { x: q.x, y: q.y }); }
+}
+
+function specialHits(s) {
+  const p = s.p, R = 38;
+  const b = s.boons.sp, el = b && SPIRITS[b.spirit].elem;
+  let dmg = 22;
+  if (el === 'fire') dmg *= 1.2;
+  if (el === 'frost') dmg *= 1 + 0.15 * rk(b);
+  if (el === 'guard') dmg *= 1 + 0.45 * rk(b);
+  fx(s, 'spin', { x: p.x, y: p.y, el });
+  for (const e of s.enemies) {
+    if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
+    if (dist(p, e) - e.r > R) continue;
+    hit(s, e, dmg, 'sp', 3.4);
+    if (e.dead) continue;
+    if (el === 'fire') burn(e, 6 * rk(b));
+    if (el === 'frost') frost(e, rk(b));
+  }
+  if (el === 'thunder') {
+    for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && dist(p, e) - e.r < 70) { hit(s, e, 18 * rk(b), 'zap', 0); fx(s, 'bolt', { x: e.x, y: e.y }); }
+    snd(s, 'zap');
+  }
+  for (const q of s.bullets) if (Math.hypot(q.x - p.x, q.y - p.y) < R && q.cut !== false) q.dead = true;
+}
+
+function dashStart(s) {
+  const b = s.boons.dash; if (!b) return;
+  const el = SPIRITS[b.spirit].elem, p = s.p;
+  if (el === 'thunder') {
+    for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && dist(p, e) - e.r < 44) { hit(s, e, 14 * rk(b), 'zap', 1); fx(s, 'bolt', { x: e.x, y: e.y }); }
+    fx(s, 'zapRing', { x: p.x, y: p.y }); snd(s, 'zap');
+  }
+}
+function dashEnd(s) {
+  const b = s.boons.dash; if (!b) return;
+  const el = SPIRITS[b.spirit].elem, p = s.p;
+  if (el === 'frost') {
+    for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && dist(p, e) - e.r < 42) { hit(s, e, 8 * rk(b), 'frost', 1.5); frost(e, rk(b)); }
+    fx(s, 'nova', { x: p.x, y: p.y }); snd(s, 'frost');
+  }
+  if (el === 'guard') { p.shield = true; }
+}
+
+function burn(e, dps) { e.burn = 180; e.burnDps = Math.max(e.burnDps, dps); }
+function frost(e, k) { e.frost = 120; e.frostK = Math.max(e.frostK, 0.15 * k); }
+function chain(s, from, n, dmg) {
+  const done = new Set([from.uid]);
+  let cur = from;
+  for (let i = 0; i < n; i++) {
+    let best = null, bd = 80;
+    for (const e of s.enemies) { if (e.dead || e.spawnT > 0 || done.has(e.uid)) continue; const d = dist(cur, e); if (d < bd) { bd = d; best = e; } }
+    if (!best) break;
+    done.add(best.uid);
+    fx(s, 'chain', { x1: cur.x, y1: cur.y, x2: best.x, y2: best.y });
+    hit(s, best, dmg, 'zap', 0.5);
+    cur = best;
+  }
+  if (done.size > 1) snd(s, 'zap');
+}
+
+export function dmgMul(s, e) {
+  let m = s.p.dmgMul * (1 + 0.1 * s.p.stones);
+  if (e.burn > 0 && s.pas.fire) m *= 1 + 0.25 * s.pas.fire;
+  if (e.frost > 0) m *= 1 + e.frostK;
+  return m;
+}
+
+function hit(s, e, base, src, kb) {
+  if (e.dead) return;
+  const d = Math.max(1, Math.round(base * dmgMul(s, e)));
+  e.hp -= d; e.flash = 6;
+  s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
+  if (kb && !e.heavy) { const a = angTo(s.p, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
+  if (src === 'atk' || src === 'sp') { s.hitstop = Math.max(s.hitstop, e.isBoss ? 2 : 3); snd(s, e.isBoss ? 'bosshit' : 'hit'); fx(s, 'hit', { x: e.x, y: e.y }); }
+  if (e.hp <= 0) killEnemy(s, e);
+}
+
+function killEnemy(s, e) {
+  e.dead = true; e.gone = !e.isBoss;
+  s.kills++;
+  fx(s, e.isBoss ? 'bossdie' : 'die', { x: e.x, y: e.y, id: e.id });
+  snd(s, e.isBoss ? 'bossdie' : 'kill');
+  if (e.isBoss) { s.bullets = []; s.warns = []; s.later = []; for (const o of s.enemies) if (!o.isBoss && !o.dead) { o.dead = true; o.gone = true; } s.shake = 24; s.hitstop = 18; return; }
+  for (let i = 0; i < e.gold; i++) s.picks.push({ kind: 'coin', x: e.x + (rnd(s) - 0.5) * 10, y: e.y + (rnd(s) - 0.5) * 10, r: 4, t: 0, vx: (rnd(s) - 0.5) * 2, vy: (rnd(s) - 0.5) * 2 });
+  if (e.id === 'bomber' && e.state === 'fuse') explode(s, e.x, e.y, 30, Math.round(e.dmg * 0.6));
+}
+
+export function hurtPlayer(s, dmg, sx, sy) {
+  const p = s.p;
+  if (p.inv > 0 || p.dashT > 0 || s.over) return false;
+  if (p.shield) { p.shield = false; p.inv = 30; fx(s, 'shield', { x: p.x, y: p.y }); snd(s, 'clang'); return false; }
+  const red = Math.min(0.5, 0.12 * s.pas.frost);
+  const d = Math.max(1, Math.round(dmg * (1 - red)));
+  p.hp -= d; p.inv = 54; p.hurtT = 12;
+  const a = Math.atan2(p.y - sy, p.x - sx); p.kx = Math.cos(a) * 3; p.ky = Math.sin(a) * 3;
+  s.shake = 10; s.hitstop = 6;
+  s.nums.push({ x: p.x, y: p.y - 12, v: d, t: 0, c: '#ff6070' });
+  snd(s, 'hurt'); fx(s, 'hurt', { x: p.x, y: p.y });
+  if (p.hp <= 0) {
+    if (p.revive > 0) { p.revive--; p.hp = Math.round(p.maxHp * 0.5); p.inv = 150; fx(s, 'revive', { x: p.x, y: p.y }); snd(s, 'revive'); s.bullets = []; }
+    else { p.hp = 0; s.over = 'dead'; snd(s, 'die'); }
+  }
+  return true;
+}
+
+// ---------------- お守り ----------------
+export function offerBoons(s, spirit) {
+  const owned = Object.entries(s.boons).filter(([, b]) => b && b.spirit === spirit).map(([k]) => k);
+  const slots = shuffle(s, ['atk', 'sp', 'dash', 'cast', 'pas']).sort((a, b) => (owned.includes(a) ? 1 : 0) - (owned.includes(b) ? 1 : 0));
+  const opts = slots.slice(0, 3).map(slot => {
+    const r = rnd(s), rar = r < 0.06 ? 2 : r < 0.32 ? 1 : 0;
+    return { spirit, slot, rar };
+  });
+  return { kind: 'boon', spirit, opts };
+}
+export function chooseBoon(s, i) {
+  const pend = s.pend; if (!pend || pend.kind !== 'boon') return;
+  const b = pend.opts[i]; if (!b) return;
+  const el = SPIRITS[b.spirit].elem, k = RARITY[b.rar].k;
+  if (b.slot === 'pas') {
+    s.pas[el] += k;
+    if (el === 'guard') { const add = Math.round(15 * k); s.p.maxHp += add; s.p.hp += add; }
+  } else s.boons[b.slot] = { spirit: b.spirit, rar: b.rar };
+  s.boonLog.push(b);
+  s.pend = null;
+  s.room.rewardTaken = true;
+  if (s.room.cleared && !s.room.open) openDoors(s);
+  snd(s, 'boon');
+}
+
+// ---------------- 拾い物・店 ----------------
+function updatePicks(s, P) {
+  const p = s.p;
+  for (const k of s.picks) {
+    k.t++;
+    if (k.kind === 'coin') {
+      k.x += k.vx || 0; k.y += k.vy || 0; k.vx *= 0.9; k.vy *= 0.9;
+      const d = Math.hypot(p.x - k.x, p.y - k.y);
+      if (k.magnet || d < 40) { const sp = k.magnet ? 4 : 2; k.x += (p.x - k.x) / d * Math.min(sp, d); k.y += (p.y - k.y) / d * Math.min(sp, d); }
+    }
+    if (Math.hypot(p.x - k.x, p.y - k.y) < p.r + k.r) collect(s, k);
+  }
+  s.picks = s.picks.filter(k => !k.got);
+  // 店
+  if (s.room.kind === 'shop' && (P & (K.USE | K.ATK))) {
+    for (const it of s.room.shop) {
+      if (it.sold || Math.hypot(p.x - it.x, p.y - it.y) > 20) continue;
+      buy(s, it);
+      break;
+    }
+  }
+}
+export function buy(s, it) {
+  if (it.sold) return false;
+  if (s.gold < it.price) { snd(s, 'no'); fx(s, 'toast', { text: '銭が足りない' }); return false; }
+  s.gold -= it.price; it.sold = true; snd(s, 'buy');
+  const p = s.p;
+  if (it.item === 'heal') p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5));
+  else if (it.item === 'stone') p.stones++;
+  else if (it.item === 'hpUp') { p.maxHp += 12; p.hp += 12; }
+  else if (it.item === 'boon') s.pend = offerBoons(s, it.spirit);
+  return true;
+}
+function collect(s, k) {
+  const p = s.p;
+  k.got = true;
+  if (k.kind === 'coin') { s.gold += 1; snd(s, 'coin'); return; }
+  if (k.reward) s.room.rewardTaken = true;
+  if (k.kind === 'boon') { s.pend = offerBoons(s, k.spirit); s.room.rewardTaken = false; snd(s, 'orb'); }
+  else if (k.kind === 'gold') { const g = 35 + s.area * 15; s.gold += g; snd(s, 'coin'); fx(s, 'toast', { text: `銭 +${g}` }); }
+  else if (k.kind === 'heal') { const h = Math.round(p.maxHp * (k.big ? 0.5 : 0.3)); p.hp = Math.min(p.maxHp, p.hp + h); snd(s, 'heal'); fx(s, 'toast', { text: `体力 +${h}` }); }
+  else if (k.kind === 'stone') { p.stones++; snd(s, 'buy'); fx(s, 'toast', { text: '力の石：与えるダメージ +10%' }); }
+  else if (k.kind === 'bells') { const b = 5 + s.area * 3; s.bells += b; snd(s, 'bell'); fx(s, 'toast', { text: `鈴 +${b}（祠の強化に使える）` }); }
+  if (s.room.cleared && !s.room.open && s.room.rewardTaken) openDoors(s);
+}
+
+// ---------------- 術・弾・場 ----------------
+function updateShots(s) {
+  for (const q of s.shots) {
+    q.x += q.vx; q.y += q.vy;
+    let end = --q.life <= 0 || blocked(s, q.x, q.y, 2);
+    if (!end) for (const e of s.enemies) {
+      if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
+      if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { hit(s, e, q.dmg, 'cast', 2.5); end = true; q.target = e; break; }
+    }
+    if (end) { q.dead = true; castBurst(s, q); }
+  }
+  s.shots = s.shots.filter(q => !q.dead);
+}
+function castBurst(s, q) {
+  const b = s.boons.cast;
+  fx(s, 'castPop', { x: q.x, y: q.y, el: q.el });
+  if (!b) return;
+  const k = rk(b);
+  if (q.el === 'fire') { for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(q.x - e.x, q.y - e.y) < 32 + e.r) { if (e !== q.target) hit(s, e, 16 * k, 'burn', 1); burn(e, 4 * k); } snd(s, 'boom'); fx(s, 'blast', { x: q.x, y: q.y, el: 'fire' }); }
+  if (q.el === 'frost') { for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(q.x - e.x, q.y - e.y) < 32 + e.r) { hit(s, e, 20 * k, 'frost', 1); frost(e, k); } snd(s, 'frost'); fx(s, 'blast', { x: q.x, y: q.y, el: 'frost' }); }
+  if (q.el === 'thunder' && q.target) chain(s, q.target, 2 + Math.floor(k), 12 * k);
+}
+
+function updateBullets(s) {
+  const p = s.p;
+  for (const q of s.bullets) {
+    q.t = (q.t || 0) + 1;
+    if (q.home) { const a = Math.atan2(p.y - q.y, p.x - q.x), sp = Math.hypot(q.vx, q.vy); q.vx += Math.cos(a) * q.home; q.vy += Math.sin(a) * q.home; const n = Math.hypot(q.vx, q.vy); q.vx *= sp / n; q.vy *= sp / n; }
+    if (q.acc) { q.vx *= q.acc; q.vy *= q.acc; }
+    q.x += q.vx; q.y += q.vy;
+    if (--q.life <= 0 || (q.wall !== false && blocked(s, q.x, q.y, 1))) { q.dead = true; continue; }
+    if (Math.hypot(q.x - p.x, q.y - p.y) < q.r + p.r - 2) { if (hurtPlayer(s, q.dmg, q.x, q.y) || !q.pierce) q.dead = !q.pierce; }
+  }
+  s.bullets = s.bullets.filter(q => !q.dead);
+}
+function bullet(s, x, y, ang, sp, o = {}) {
+  s.bullets.push(Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 3, dmg: 7, life: 300, kind: 'orb' }, o));
+}
+
+function updateZones(s) {
+  for (const z of s.zones) {
+    z.t--;
+    if (z.kind === 'fire' && s.f % 15 === 0) for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(z.x - e.x, z.y - e.y) < z.r + e.r) burn(e, z.dps);
+  }
+  s.zones = s.zones.filter(z => z.t > 0);
+}
+
+// 予兆つきの攻撃
+function warn(s, o) { s.warns.push(Object.assign({ t0: o.t }, o)); }
+function updateWarns(s) {
+  const p = s.p;
+  for (const w of s.warns) {
+    if (--w.t > 0) continue;
+    w.dead = true;
+    let inside = false;
+    if (w.kind === 'circle') inside = Math.hypot(p.x - w.x, p.y - w.y) < w.r + p.r - 1;
+    else if (w.kind === 'rect') inside = circleRect(p.x, p.y, p.r - 1, w);
+    else if (w.kind === 'line') { const d = segDist(p.x, p.y, w.x1, w.y1, w.x2, w.y2); inside = d < w.w / 2 + p.r - 1; }
+    else if (w.kind === 'arc') { const d = Math.hypot(p.x - w.x, p.y - w.y); inside = d < w.r + p.r && Math.abs(angDiff(w.ang, Math.atan2(p.y - w.y, p.x - w.x))) < w.half; }
+    if (inside && w.dmg > 0) hurtPlayer(s, w.dmg, w.x ?? w.x1, w.y ?? w.y1);
+    fx(s, 'warnHit', { w });
+    if (w.snd) snd(s, w.snd);
+    if (w.then) w.then();
+  }
+  s.warns = s.warns.filter(w => !w.dead);
+}
+function segDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+  const t = l2 ? clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1) : 0;
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
+function explode(s, x, y, r, dmg) {
+  if (Math.hypot(s.p.x - x, s.p.y - y) < r + s.p.r) hurtPlayer(s, dmg, x, y);
+  fx(s, 'blast', { x, y, el: 'bomb', r }); snd(s, 'boom'); s.shake = Math.max(s.shake, 8);
+}
+
+// ---------------- 敵の動き ----------------
+function separate(s) {
+  const E = s.enemies;
+  for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
+    const a = E[i], b = E[j];
+    if (a.dead || b.dead || a.spawnT > 0 || b.spawnT > 0) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+    if (d < m && d > 0.01) {
+      const k = (m - d) / d * 0.5;
+      if (!a.heavy) { a.x -= dx * k; a.y -= dy * k; }
+      if (!b.heavy) { b.x += dx * k; b.y += dy * k; }
+    }
+  }
+}
+
+function moveToward(s, e, tx, ty, sp) {
+  const a = Math.atan2(ty - e.y, tx - e.x);
+  e.x += Math.cos(a) * sp; e.y += Math.sin(a) * sp;
+  return a;
+}
+
+function updateEnemy(s, e) {
+  const p = s.p;
+  if (e.flash > 0) e.flash--;
+  if (e.spawnT > 0) { e.spawnT--; return; }
+  // 状態異常
+  if (e.burn > 0) { e.burn--; e.burnAcc++; if (e.burnAcc >= 30) { e.burnAcc = 0; hit(s, e, e.burnDps / 2, 'burn', 0); if (e.dead) return; } } else e.burnDps = 0;
+  if (e.frost > 0) e.frost--;
+  const slow = e.frost > 0 ? 0.55 : 1;
+  e.x += e.kx; e.y += e.ky; e.kx *= 0.78; e.ky *= 0.78;
+  e.t++;
+  const d = dist(e, p), a = angTo(e, p);
+  if (e.isBoss) { BOSS_AI[e.ai](s, e, d, a, slow); collideRoom(s, e); return; }
+  switch (e.ai) {
+    case 'chase': {
+      moveToward(s, e, p.x, p.y, e.spd * slow);
+      if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+      break;
+    }
+    case 'charge': {
+      if (e.state === 'idle') { moveToward(s, e, p.x, p.y, e.spd * slow); if (e.t > 90 && d < 200) { e.state = 'aim'; e.t = 0; } }
+      else if (e.state === 'aim') { e.ang = a; if (e.t >= 36) { e.state = 'rush'; e.t = 0; snd(s, 'rush'); } }
+      else if (e.state === 'rush') {
+        e.x += Math.cos(e.ang) * 3.4 * slow; e.y += Math.sin(e.ang) * 3.4 * slow;
+        if (collideRoom(s, e) || e.t > 45) { e.state = 'rest'; e.t = 0; }
+      } else if (e.state === 'rest') { if (e.t > 50) { e.state = 'idle'; e.t = 0; } }
+      if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+      break;
+    }
+    case 'shooter': {
+      if (e.state === 'idle') {
+        if (d < 90) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
+        else if (d > 150) moveToward(s, e, p.x, p.y, e.spd * slow);
+        else { e.x += Math.cos(a + Math.PI / 2) * e.spd * 0.6 * slow * (e.uid % 2 ? 1 : -1); e.y += Math.sin(a + Math.PI / 2) * e.spd * 0.6 * slow * (e.uid % 2 ? 1 : -1); }
+        if (e.t > 100 && sight(s, e, p)) { e.state = 'aim'; e.t = 0; }
+      } else if (e.state === 'aim') {
+        e.ang = a;
+        if (e.t >= 22) { for (const da of [-0.26, 0, 0.26]) bullet(s, e.x, e.y, e.ang + da, 1.9, { dmg: e.dmg, kind: 'kasa' }); snd(s, 'shoot'); e.state = 'idle'; e.t = rint(s, 0, 30); }
+      }
+      break;
+    }
+    case 'turret': {
+      if (e.t > 150) { e.state = 'aim'; }
+      if (e.state === 'aim' && e.t > 180) {
+        const off = (e.shots = (e.shots || 0) + 1) % 2 ? 0 : Math.PI / 8;
+        for (let i = 0; i < 8; i++) bullet(s, e.x, e.y, off + i * Math.PI / 4, 1.45, { dmg: e.dmg, kind: 'ring' });
+        snd(s, 'shoot'); e.state = 'idle'; e.t = rint(s, 0, 30);
+      }
+      break;
+    }
+    case 'sword': {
+      if (e.state === 'idle') {
+        if (d > 24) moveToward(s, e, p.x, p.y, e.spd * slow);
+        if (d < 34 && e.t > 30) { e.state = 'wind'; e.t = 0; e.ang = a; warn(s, { kind: 'arc', x: e.x, y: e.y, r: 34, ang: a, half: 1.2, t: 28, dmg: e.dmg, snd: 'slash', owner: e.uid }); }
+      } else if (e.state === 'wind') {
+        // 予兆の位置は敵についていく
+        for (const w of s.warns) if (w.owner === e.uid) { w.x = e.x; w.y = e.y; }
+        if (e.t >= 28) { e.state = 'rest'; e.t = 0; }
+      } else if (e.state === 'rest') { if (e.t > 40) { e.state = 'idle'; e.t = 0; } }
+      break;
+    }
+    case 'bomber': {
+      if (e.state === 'idle') {
+        moveToward(s, e, p.x, p.y, e.spd * slow);
+        if (d < 34) { e.state = 'fuse'; e.t = 0; snd(s, 'fuse'); }
+      } else if (e.state === 'fuse') {
+        if (e.t >= 42) { e.dead = true; e.gone = true; explode(s, e.x, e.y, 40, e.dmg); }
+      }
+      break;
+    }
+    case 'summoner': {
+      if (d < 130) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
+      if (e.t > 210) {
+        const wisps = s.enemies.filter(o => !o.dead && o.id === 'wisp').length;
+        if (wisps < 4) { for (let i = 0; i < 2; i++) { const ang = rnd(s) * Math.PI * 2; spawnEnemy(s, 'wisp', { x: clamp(e.x + Math.cos(ang) * 20, RX0 + 10, RX1 - 10), y: clamp(e.y + Math.sin(ang) * 20, RY0 + 10, RY1 - 10) }, 30); } snd(s, 'summon'); }
+        e.t = 0;
+      }
+      break;
+    }
+  }
+  collideRoom(s, e);
+}
+
+// ---------------- ボス ----------------
+const BOSS_AI = {
+  tengu(s, e, d, a, slow) {
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
+    const ph2 = e.phase === 2;
+    if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle': {
+        if (!e.tx || Math.hypot(e.tx - e.x, e.ty - e.y) < 4) { e.tx = 80 + rnd(s) * 320; e.ty = 70 + rnd(s) * 100; }
+        moveToward(s, e, e.tx, e.ty, 1.2 * slow);
+        if (e.t > (ph2 ? 50 : 70)) {
+          const r = rnd(s);
+          e.t = 0;
+          if (r < 0.38) { e.state = 'fan'; e.k = 0; }
+          else if (r < 0.7) { e.state = 'swoopAim'; e.ang = a; const L = 420; warn(s, { kind: 'line', x1: e.x, y1: e.y, x2: e.x + Math.cos(a) * L, y2: e.y + Math.sin(a) * L, w: 26, t: 40, dmg: 0 }); }
+          else if (r < 0.88 || !ph2) { e.state = 'gust'; }
+          else { e.state = 'ring'; e.k = 0; }
+        }
+        break;
+      }
+      case 'fan':
+        if (e.t % 22 === 1) { const n = ph2 ? 9 : 7; for (let i = 0; i < n; i++) bullet(s, e.x, e.y, a + (i - (n - 1) / 2) * 0.14, 2.0, { dmg: 7, kind: 'feather', r: 3 }); snd(s, 'shoot'); e.k++; }
+        if (e.k >= 3) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'swoopAim':
+        if (e.t >= 40) { e.state = 'swoop'; e.t = 0; snd(s, 'rush'); }
+        break;
+      case 'swoop':
+        e.x += Math.cos(e.ang) * 6.5; e.y += Math.sin(e.ang) * 6.5;
+        if (e.x < RX0 + e.r || e.x > RX1 - e.r || e.y < RY0 + e.r || e.y > RY1 - e.r || e.t > 70) { e.state = 'idle'; e.t = 0; e.tx = 0; s.shake = 6; }
+        break;
+      case 'gust':
+        if (e.t === 10) { for (let i = 0; i < (ph2 ? 4 : 3); i++) bullet(s, e.x, e.y, a + (i - 1) * 0.9, 0.9, { dmg: 9, kind: 'gust', r: 9, home: 0.035, life: 280, cut: false, wall: false }); snd(s, 'wind'); }
+        if (e.t > 40) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'ring':
+        if (e.t % 26 === 1) { const off = e.k * 0.2; for (let i = 0; i < 16; i++) bullet(s, e.x, e.y, off + i * Math.PI / 8, 1.6, { dmg: 8, kind: 'feather', r: 3 }); snd(s, 'shoot'); e.k++; }
+        if (e.k >= 2) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
+  gasha(s, e, d, a, slow) {
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); s.shake = 12; }
+    const ph2 = e.phase === 2;
+    if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle':
+        if (d > 60) moveToward(s, e, p.x, p.y, 0.4 * slow);
+        if (e.t > (ph2 ? 45 : 65)) {
+          e.t = 0;
+          const r = rnd(s);
+          if (r < 0.35) { e.state = 'act'; warn(s, { kind: 'circle', x: p.x, y: p.y, r: 44, t: 52, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 12; } }); if (ph2) s.later.push({ t: 26, f: () => warn(s, { kind: 'circle', x: s.p.x, y: s.p.y, r: 40, t: 50, dmg: e.dmg, snd: 'slam' }) }); }
+          else if (r < 0.62) { const left = p.x < e.x; e.state = 'act'; warn(s, { kind: 'rect', x: left ? RX0 : e.x, y: RY0, w: left ? e.x - RX0 : RX1 - e.x, h: RY1 - RY0, t: 60, dmg: e.dmg, snd: 'slam', then: () => { s.shake = 14; } }); }
+          else if (r < 0.85 || !ph2) {
+            e.state = 'act';
+            const n = ph2 ? 10 : 7;
+            warn(s, { kind: 'circle', x: p.x, y: p.y, r: 18, t: 48, dmg: 9, snd: 'bone' });
+            for (let i = 0; i < n; i++) warn(s, { kind: 'circle', x: RX0 + 20 + rnd(s) * (RX1 - RX0 - 40), y: RY0 + 20 + rnd(s) * (RY1 - RY0 - 40), r: 18, t: 48 + i * 3, dmg: 9 });
+          } else {
+            e.state = 'act';
+            const n = s.enemies.filter(o => !o.dead && o.id === 'samurai').length;
+            if (n < 2) { spawnEnemy(s, 'samurai', null, 40); spawnEnemy(s, 'samurai', null, 40); snd(s, 'summon'); }
+          }
+        }
+        break;
+      case 'act':
+        if (e.t > 62) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
+  priest(s, e, d, a, slow) {
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
+    const ph2 = e.phase === 2;
+    if (e.alpha > 0.5 && d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle':
+        moveToward(s, e, 240 + Math.cos(e.t * 0.02) * 60, 110 + Math.sin(e.t * 0.03) * 30, 0.8 * slow);
+        if (e.t > (ph2 ? 40 : 60)) {
+          e.t = 0; e.k = 0;
+          const r = rnd(s);
+          if (r < 0.32) { e.state = 'spiral'; e.ang = rnd(s) * 6.28; }
+          else if (r < 0.58) { e.state = 'fade'; }
+          else if (r < 0.82 || !ph2) {
+            e.state = 'seal';
+            warn(s, { kind: 'line', x1: RX0, y1: p.y, x2: RX1, y2: p.y, w: 16, t: 54, dmg: e.dmg, snd: 'beam' });
+            warn(s, { kind: 'line', x1: p.x, y1: RY0, x2: p.x, y2: RY1, w: 16, t: 54, dmg: e.dmg });
+            if (ph2) s.later.push({ t: 30, f: () => { const q = s.p; warn(s, { kind: 'line', x1: q.x - 200, y1: q.y - 200, x2: q.x + 200, y2: q.y + 200, w: 14, t: 50, dmg: e.dmg, snd: 'beam' }); warn(s, { kind: 'line', x1: q.x - 200, y1: q.y + 200, x2: q.x + 200, y2: q.y - 200, w: 14, t: 50, dmg: e.dmg }); } });
+          } else {
+            e.state = 'clones';
+            const n = s.enemies.filter(o => !o.dead && o.id === 'kasa').length;
+            if (n < 2) { spawnEnemy(s, 'kasa', null, 40); spawnEnemy(s, 'kasa', null, 40); snd(s, 'summon'); }
+          }
+        }
+        break;
+      case 'spiral':
+        if (e.t % (ph2 ? 5 : 6) === 0) { for (let i = 0; i < (ph2 ? 3 : 2); i++) bullet(s, e.x, e.y, e.ang + i * Math.PI * 2 / (ph2 ? 3 : 2), 1.5, { dmg: 8, kind: 'dark', r: 3 }); e.ang += 0.21; if (e.t % 18 === 0) snd(s, 'shoot'); }
+        if (e.t > 130) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'fade':
+        e.alpha = Math.max(0, 1 - e.t / 20);
+        if (e.t === 22) { const sp = freeSpot(s, 12, 90); e.x = sp.x; e.y = sp.y; snd(s, 'fade'); }
+        if (e.t > 22) e.alpha = Math.min(1, (e.t - 22) / 18);
+        if (e.t === 42) { const n = ph2 ? 24 : 18; for (let i = 0; i < n; i++) bullet(s, e.x, e.y, i * Math.PI * 2 / n, 1.7, { dmg: 8, kind: 'dark', r: 3 }); snd(s, 'shoot'); }
+        if (e.t > 60) { e.alpha = 1; e.state = 'idle'; e.t = 0; }
+        break;
+      case 'seal':
+        if (e.t > 70) { e.state = 'idle'; e.t = 0; }
+        break;
+      case 'clones':
+        if (e.t > 40) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
+};
+
+// ---------------- 検証・UI 用 ----------------
+export function summary(s) {
+  return { area: s.area, roomNo: s.roomNo, rooms: s.roomsCleared, kills: s.kills, time: s.timeF / 60, bells: s.bells, boons: s.boonLog.length, over: s.over };
+}
+export { AREAS, ROOMS_PER_AREA };

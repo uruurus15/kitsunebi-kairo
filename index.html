@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>きつね火回廊</title>
+<meta name="description" content="狐の巫女が妖の回廊を抜けていく、見下ろし型のアクション・ローグライト。ブラウザで遊べます。">
+<link rel="stylesheet" href="style.css?v=2026.12.20a">
+<script type="importmap">{"imports":{"./src/audio.js":"./src/audio.js?v=2026.12.20a","./src/core.js":"./src/core.js?v=2026.12.20a","./src/data.js":"./src/data.js?v=2026.12.20a","./src/input.js":"./src/input.js?v=2026.12.20a","./src/main.js":"./src/main.js?v=2026.12.20a","./src/render.js":"./src/render.js?v=2026.12.20a","./src/sim.js":"./src/sim.js?v=2026.12.20a","./src/version.js":"./src/version.js?v=2026.12.20a"}}</script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="480" height="270"></canvas>
+
+  <div id="hud">
+    <div id="hud-right"><span id="hud-area"></span><span class="gold">銭 <b id="hud-gold">0</b></span><span class="bell">鈴 <b id="hud-bells">0</b></span><button id="b-pause" title="ポーズ (Esc)">Ⅱ</button></div>
+    <div id="hud-boons"></div>
+    <div id="hint"></div>
+    <div id="msg"></div>
+  </div>
+  <div id="banner"></div>
+
+  <div id="boon">
+    <div id="boon-title"></div>
+    <div id="boon-cards"></div>
+    <div class="boon-help">1・2・3 か ← → と Enter／クリックで選ぶ</div>
+  </div>
+
+  <div id="scr-title" class="scr">
+    <div class="logo"><small>Kitsunebi Kairo</small>きつね火回廊</div>
+    <p class="lead">妖があふれた夜の回廊を、狐の巫女がひとりで抜けていく。<br>部屋ごとに精霊のお守りを集め、三柱の主を祓え。</p>
+    <div class="menu">
+      <button id="b-start">回廊へ</button>
+      <button id="b-shrine">祠（ずっと残る強化）</button>
+      <button id="b-howto">あそびかた</button>
+      <button id="b-sound">音：あり</button>
+    </div>
+    <div id="title-info"></div>
+    <div id="ver"></div>
+  </div>
+
+  <div id="scr-shrine" class="scr dim">
+    <h2>祠</h2>
+    <p class="sub">集めた鈴を納めると、次の挑戦からずっと強くなります。手持ちの鈴 <b id="shrine-bells">0</b></p>
+    <div id="shrine-list"></div>
+    <div class="menu row"><button id="b-shrine-back" data-back>もどる</button></div>
+  </div>
+
+  <div id="scr-howto" class="scr dim">
+    <h2>あそびかた</h2>
+    <table class="keys">
+      <tr><th>移動</th><td>W A S D ／ 矢印キー</td></tr>
+      <tr><th>攻撃</th><td>J ／ 左クリック　押し続けると三段斬り</td></tr>
+      <tr><th>大技</th><td>K ／ 右クリック　まわりをまとめて薙ぎ払う</td></tr>
+      <tr><th>ダッシュ</th><td>Space ／ Shift　ダッシュ中は攻撃が当たらない</td></tr>
+      <tr><th>術</th><td>L ／ Q　狐火を撃つ。時間で弾が戻る</td></tr>
+      <tr><th>買う</th><td>E（店の品の前で）</td></tr>
+      <tr><th>狙い</th><td>マウスを使うとマウスの方向、使わなければ進む方向</td></tr>
+      <tr><th>ポーズ</th><td>Esc</td></tr>
+      <tr><th>ゲームパッド</th><td>左スティック移動・右スティック狙い・X 攻撃・Y 大技・A ダッシュ・B 術</td></tr>
+    </table>
+    <p class="tips">部屋の妖をすべて祓うと、ごほうびが出て鳥居が開きます。鳥居の上の印が、その先の部屋のごほうび。<br>
+      お守りは「攻撃・大技・ダッシュ・術・加護」に宿ります。同じ所は入れ替え、加護は重なります。<br>
+      赤い印が出た所には、すぐあとに攻撃が来ます。倒れても、集めた鈴は持ち帰れます。</p>
+    <div class="menu row"><button id="b-how-back" data-back>もどる</button></div>
+  </div>
+
+  <div id="scr-pause" class="scr dim">
+    <h2>ポーズ</h2>
+    <div class="menu">
+      <button id="b-resume" data-back>つづける</button>
+      <button id="b-sound2">音：あり</button>
+      <button id="b-giveup">引き返す（鈴は持ち帰る）</button>
+    </div>
+  </div>
+
+  <div id="scr-result" class="scr dim">
+    <div id="res-body"></div>
+    <div class="menu row">
+      <button id="b-again">もう一度</button>
+      <button id="b-res-shrine">祠へ</button>
+      <button id="b-res-title" data-back>タイトル</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js?v=2026.12.20a"></script>
+</body>
+</html>
