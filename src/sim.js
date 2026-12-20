@@ -65,6 +65,7 @@ function enterRoom(s, door) {
       { x: 210, y: 132, item: 'boon', price: 110, sold: false, spirit: pickSpirit(s) },
       { x: 270, y: 132, item: 'stone', price: 85, sold: false },
       { x: 330, y: 132, item: 'hpUp', price: 75, sold: false },
+      { x: 390, y: 132, item: 'kuji', price: 25, sold: false, n: 0 },
     ];
     s.room.cleared = true; s.room.rewardTaken = true; openDoors(s);
   } else if (door.kind === 'boss') {
@@ -534,11 +535,25 @@ export function buy(s, it) {
   if (s.gold < it.price) { snd(s, 'no'); fx(s, 'toast', { text: '銭が足りない' }); return false; }
   s.gold -= it.price; it.sold = true; snd(s, 'buy');
   const p = s.p;
+  if (it.item === 'kuji') { drawKuji(s, it); return true; }
   if (it.item === 'heal') p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5));
   else if (it.item === 'stone') p.stones++;
   else if (it.item === 'hpUp') { p.maxHp += 12; p.hp += 12; }
   else if (it.item === 'boon') s.pend = offerBoons(s, it.spirit);
   return true;
+}
+// おみくじ: 3回まで引ける（1回ごとに +20銭）
+const KUJI = [['大吉', 0.12], ['中吉', 0.35], ['吉', 0.65], ['末吉', 0.85], ['凶', 1]];
+function drawKuji(s, it) {
+  const p = s.p, r = rnd(s), res = KUJI.find(k => r < k[1])[0];
+  it.n++; it.last = res; it.lastF = s.f; s.kuji = (s.kuji || 0) + 1;
+  if (it.n < 3) { it.sold = false; it.price += 20; }
+  fx(s, 'kuji', { x: it.x, y: it.y, res });
+  if (res === '大吉') { s.daikichi = (s.daikichi || 0) + 1; s.pend = offerBoons(s, pickSpirit(s), 1); snd(s, 'orb'); fx(s, 'toast', { text: '大吉！ 上等のお守りを授かった' }); }
+  else if (res === '中吉') { const g = 50 + s.area * 15; s.gold += g; snd(s, 'coin'); fx(s, 'toast', { text: `中吉。賽銭が返ってきた。銭 +${g}` }); }
+  else if (res === '吉') { const h = Math.round(p.maxHp * 0.35); p.hp = Math.min(p.maxHp, p.hp + h); snd(s, 'heal'); fx(s, 'toast', { text: `吉。体が軽くなった。体力 +${h}` }); }
+  else if (res === '末吉') { const b = 4 + s.area * 2; s.bells += b; snd(s, 'bell'); fx(s, 'toast', { text: `末吉。鈴 +${b}` }); }
+  else { const d = Math.min(8, p.hp - 1); p.hp -= d; snd(s, 'no'); fx(s, 'toast', { text: `凶…… 小石につまずいた。体力 -${d}` }); }
 }
 function collect(s, k) {
   const p = s.p;

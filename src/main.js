@@ -270,7 +270,7 @@ function hudUpdate() {
   if (r.kind === 'shop') {
     for (const it of r.shop) {
       if (it.sold || Math.hypot(s.p.x - it.x, s.p.y - it.y) > 20) continue;
-      const nm = it.item === 'heal' ? '回復の団子（体力を半分回復）' : it.item === 'stone' ? '力の石（与えるダメージ +10%）' : it.item === 'hpUp' ? '長寿の札（最大体力 +12）' : `${SPIRITS[it.spirit].name}のお守り（3つから選ぶ）`;
+      const nm = it.item === 'heal' ? '回復の団子（体力を半分回復）' : it.item === 'stone' ? '力の石（与えるダメージ +10%）' : it.item === 'hpUp' ? '長寿の札（最大体力 +12）' : it.item === 'kuji' ? `おみくじ（大吉ならお守り、凶なら……。あと ${3 - it.n} 回）` : `${SPIRITS[it.spirit].name}のお守り（3つから選ぶ）`;
       hint = `<b>E</b> または <b>攻撃</b>で買う：${nm}　${it.price}銭`;
     }
   } else if (r.open && r.rewardTaken && s.roomNo === 0 && s.area === 0 && r.t < 60 * 30) hint = '鳥居をくぐると次の部屋へ。上の印がその部屋のごほうび';

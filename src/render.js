@@ -77,6 +77,7 @@ export function createRenderer(canvas) {
       case 'split': burst(e.x, e.y, 16, '#b89aff', 2.4, 24, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 5, color: '#d8c8ff', add: true }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
+      case 'kuji': burst(e.x, e.y - 8, e.res === '大吉' ? 26 : 12, e.res === '大吉' ? '#ffd040' : e.res === '凶' ? '#7a6a8a' : '#f0e0c0', e.res === '大吉' ? 2.6 : 1.6, 24, 2, e.res === '大吉'); if (e.res === '大吉') s.shake = Math.max(s.shake || 0, 6); break;
       case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
       case 'bossdie': for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
@@ -221,7 +222,22 @@ export function createRenderer(canvas) {
   function drawShopItem(it, s) {
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(it.x - 10, it.y + 2, 20, 6);
     ctx.fillStyle = '#7a5032'; ctx.fillRect(it.x - 10, it.y + 2, 20, 2);
+    if (it.item === 'kuji' && it.last && s.f - it.lastF < 150) { // 引いた札が浮かぶ
+      const t = s.f - it.lastF, a = t < 110 ? 1 : 1 - (t - 110) / 40, yy = it.y - 26 - Math.min(14, t * 0.5);
+      ctx.globalAlpha = a; ctx.fillStyle = '#fbf6ea'; ctx.fillRect(it.x - 8, yy - 13, 16, 30); ctx.fillStyle = '#c83a2a'; ctx.fillRect(it.x - 8, yy - 13, 16, 3);
+      ctx.fillStyle = it.last === '大吉' ? '#d83020' : it.last === '凶' ? '#3a3a5a' : '#2a2220'; ctx.font = 'bold 9px serif'; ctx.textAlign = 'center';
+      [...it.last].forEach((ch, i, arr) => ctx.fillText(ch, it.x, yy - 1 + i * 11 - (arr.length - 1) * 2));
+      ctx.globalAlpha = 1;
+    }
     if (it.sold) return;
+    if (it.item === 'kuji') { // おみくじの箱（六角の木箱と赤い帯、上に棒）
+      const bob = Math.sin(frame * 0.08 + it.x) * 1.5, X = it.x, Y = Math.round(it.y - 7 + bob);
+      ctx.fillStyle = '#d8c8a8'; ctx.fillRect(X - 1, Y - 12, 2, 6);
+      ctx.fillStyle = '#8a5a2e'; ctx.fillRect(X - 6, Y - 7, 12, 14); ctx.fillStyle = '#a8703a'; ctx.fillRect(X - 6, Y - 7, 4, 14);
+      ctx.fillStyle = '#c83a2a'; ctx.fillRect(X - 6, Y - 2, 12, 3); ctx.fillStyle = '#fff0d0'; ctx.font = 'bold 6px serif'; ctx.textAlign = 'center'; ctx.fillText('籤', X, Y + 6);
+      ctx.font = '7px sans-serif'; ctx.fillStyle = s.gold >= it.price ? '#ffe08a' : '#a08a70'; ctx.fillText(it.price + '銭', it.x, it.y + 17);
+      return;
+    }
     const bob = Math.sin(frame * 0.08 + it.x) * 1.5;
     drawRewardIcon(it.x, it.y - 6 + bob, it.item === 'hpUp' ? { reward: 'hpUp' } : it.item === 'boon' ? { reward: 'boon', spirit: it.spirit } : { reward: it.item }, true);
     ctx.font = '7px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = s.gold >= it.price ? '#ffe08a' : '#a08a70'; ctx.fillText(it.price + '銭', it.x, it.y + 17);
