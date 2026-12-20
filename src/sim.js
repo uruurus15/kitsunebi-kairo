@@ -256,6 +256,7 @@ function updatePlayer(s, inp, P, aim) {
   // ダッシュ
   if ((P & K.DASH) && p.dashN > 0 && p.dashT === 0) {
     p.dashAng = (mx || my) ? Math.atan2(my, mx) : p.face;
+    if (s.duo.kazamori) { const nb = s.bullets.length; s.bullets = s.bullets.filter(b => Math.hypot(b.x - p.x, b.y - p.y) > 56); if (s.bullets.length < nb) { fx(s, 'gustClear', { x: p.x, y: p.y, n: nb - s.bullets.length }); snd(s, 'wind'); } }
     p.dashT = 9; p.dashId = (p.dashId || 0) + 1; p.dashN--; p.inv = Math.max(p.inv, 13); p.atkT = 0; p.combo = 0; p.queued = false; p.spT = 0;
     snd(s, 'dash'); dashStart(s);
   }
@@ -434,6 +435,7 @@ function hit(s, e, base, src, kb) {
   const d = Math.max(1, Math.round(base * dmgMul(s, e) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
   e.hp -= d; e.flash = 6;
   s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
+  if (src === 'wind') { if (s.duo.fubuki) frost(e, 1); if (s.duo.fuurai && e.hp > 0) chain(s, e, 1, 10); }
   if (kb && !e.heavy) { const a = angTo(s.p, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
   if (src === 'atk' || src === 'sp') { s.hitstop = Math.max(s.hitstop, e.isBoss ? 2 : 3); snd(s, e.isBoss ? 'bosshit' : 'hit'); fx(s, 'hit', { x: e.x, y: e.y }); }
   if (e.hp <= 0) killEnemy(s, e);

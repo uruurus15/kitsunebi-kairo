@@ -45,6 +45,9 @@ export const DUOS = {
   kagari: { name: '月の篝火', elems: ['fire', 'moon'], text: '燃えている敵を倒すと、体力が 2 回復' },
   itekaminari: { name: '凍て雷', elems: ['frost', 'thunder'], text: '凍えている敵への雷のダメージ 1.6倍' },
   kaenbo: { name: '火炎旋風', elems: ['wind', 'fire'], text: '燃えている敵への風のダメージ 2倍' },
+  fubuki: { name: '吹雪', elems: ['wind', 'frost'], text: '風が当たった敵を凍えさせる' },
+  fuurai: { name: '風雷', elems: ['wind', 'thunder'], text: '風が当たると、雷が近くの敵 1 体に飛ぶ（10ダメージ）' },
+  kazamori: { name: '風の守り', elems: ['wind', 'guard'], text: 'ダッシュすると、まわりの敵の弾を吹き飛ばす' },
   tsukimamori: { name: '月の守り', elems: ['moon', 'guard'], text: '部屋を片づけるたびに、攻撃を1回防ぐ守りがつく' },
 };
 export const DUO_P = 0.4;

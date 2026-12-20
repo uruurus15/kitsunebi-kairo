@@ -83,6 +83,7 @@ export function createRenderer(canvas) {
       case 'bolt': for (let i = 0; i < 6; i++) P({ x: e.x + (Math.random() - 0.5) * 6, y: e.y - i * 8, life: 10, color: '#fff6a0', size: 2, add: true }); burst(e.x, e.y, 6, '#ffe066', 2, 12, 2, true); break;
       case 'chain': P({ kind: 'line', x: e.x1, y: e.y1, x2: e.x2, y2: e.y2, life: 10, color: '#ffe066' }); break;
       case 'zapRing': P({ x: e.x, y: e.y, ring: true, life: 10, size: 20, color: '#ffe066', grow: 2 }); break;
+      case 'gustClear': P({ x: e.x, y: e.y, ring: true, life: 14, size: 10, color: '#a8f0c8', grow: 3.4 }); for (let i = 0; i < 10; i++) { const a = i * 0.628; P({ x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 20, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, life: 14, color: '#e8fff0', size: 2 }); } break;
       case 'nova': P({ x: e.x, y: e.y, ring: true, life: 14, size: 18, color: '#9fe8ff', grow: 2 }); burst(e.x, e.y, 14, '#dff8ff', 2.4, 18, 2, true); break;
       case 'shield': P({ x: e.x, y: e.y, ring: true, life: 14, size: 10, color: '#e8c890', grow: 1.5 }); break;
       case 'windCut': for (let i = 0; i < 6; i++) { const a = e.ang + Math.PI / 2 + (i - 2.5) * 0.25; P({ x: e.x, y: e.y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 12, color: i % 2 ? '#e8fff0' : '#a8f0c8', size: 1.5, add: true }); } P({ x: e.x, y: e.y, ring: true, life: 8, size: 6, color: '#d8ffe8', grow: 1.6 }); break;
