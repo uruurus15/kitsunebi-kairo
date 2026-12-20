@@ -40,6 +40,7 @@ export function newRun(meta = {}, seed = 1) {
   return s;
 }
 
+const TRIAL_P = 0.3;
 function pickSpirit(s) { return pick(s, Object.keys(SPIRITS)); }
 
 // ---------------- 部屋 ----------------
@@ -47,7 +48,7 @@ function enterRoom(s, door) {
   const A = AREAS[s.area];
   const lay = door.kind === 'combat' ? pick(s, LAYOUTS) : [];
   s.room = {
-    kind: door.kind, reward: door.reward, spirit: door.spirit, theme: A.theme,
+    kind: door.kind, reward: door.reward, spirit: door.spirit, theme: A.theme, trial: !!door.trial,
     obs: lay.map(([x, y, w, h]) => ({ x, y, w, h, kind: pick(s, [0, 1, 2]) })),
     waves: [], wave: 0, waveT: 0, cleared: false, doors: [], open: false, rewardTaken: false, t: 0, shop: [],
   };
@@ -55,7 +56,8 @@ function enterRoom(s, door) {
   const p = s.p;
   p.x = 240; p.y = 232; p.dashT = 0; p.atkT = 0; p.spT = 0; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 30);
   if (door.kind === 'combat') {
-    const budget = A.budget[s.roomNo] * (1 + 0.04 * s.roomNo);
+    const budget = A.budget[s.roomNo] * (1 + 0.04 * s.roomNo) * (door.trial ? 1.45 : 1);
+    if (door.trial) fx(s, 'toast', { text: '試しの鳥居: 妖が多い。祓えば上等のお守り' });
     s.room.waves = planWaves(s, budget);
   } else if (door.kind === 'shop') {
     s.room.shop = [
@@ -106,7 +108,7 @@ function spawnEnemy(s, id, at, delay = 50) {
     ai: d.ai, t: rint(s, 0, 60), state: 'idle', spawnT: delay, flash: 0, kx: 0, ky: 0, burn: 0, burnDps: 0, burnAcc: 0, frost: 0, frostK: 0, hitSwing: -1, hitSp: -1, heavy: !!d.heavy, gold: d.gold,
   };
   // 金色の妖: 部屋にひとりまで。体力が多く、倒すと銭・鈴・団子を落とす
-  if (!at && s.room && s.room.kind === 'combat' && !s.room.elite && rnd(s) < 0.1 + 0.05 * s.area) {
+  if (!at && s.room && s.room.kind === 'combat' && !s.room.elite && (s.room.trial || rnd(s) < 0.1 + 0.05 * s.area)) {
     s.room.elite = true; e.elite = true;
     e.hp = e.maxHp = Math.round(e.maxHp * 2.3); e.dmg = Math.round(e.dmg * 1.15); e.spd *= 1.1; e.gold = e.gold * 4 + 2;
   }
@@ -136,6 +138,8 @@ function openDoors(s) {
     const sa = pickSpirit(s); let sb = pickSpirit(s); guard = 0;
     while (a === 'boon' && b === 'boon' && sb === sa && guard++ < 10) sb = pickSpirit(s);
     r.doors = [{ x: DOOR_X2[0], kind: 'combat', reward: a, spirit: sa }, { x: DOOR_X2[1], kind: 'combat', reward: b, spirit: sb }];
+    // 試しの鳥居: ときどき片方がお守りの試しになる
+    if (s.roomNo >= 1 && rnd(s) < TRIAL_P) { const d = r.doors[rnd(s) < 0.5 ? 0 : 1]; d.reward = 'boon'; d.trial = true; if (d.spirit === r.doors[0].spirit && d === r.doors[1] && r.doors[0].reward === 'boon') d.spirit = pickSpirit(s); }
   } else if (r.kind === 'combat') r.doors = [{ x: 240, kind: 'shop' }];
   else if (r.kind === 'shop') r.doors = [{ x: 240, kind: 'boss' }];
   else if (r.kind === 'boss') r.doors = s.area < AREAS.length - 1 ? [{ x: 240, kind: 'combat', reward: 'boon', spirit: pickSpirit(s), nextArea: true }] : [];
@@ -204,7 +208,8 @@ function roomCleared(s) {
   if (r.kind === 'combat') {
     s.bells += 1;
     const spot = rewardSpot(s);
-    if (r.reward) s.picks.push({ kind: r.reward, spirit: r.spirit, x: spot.x, y: spot.y, r: 9, t: 0, reward: true });
+    if (r.reward) s.picks.push({ kind: r.reward, spirit: r.spirit, x: spot.x, y: spot.y, r: 9, t: 0, reward: true, trial: r.trial });
+    if (r.trial) { s.bells += 2; s.trials = (s.trials || 0) + 1; fx(s, 'toast', { text: '試しを越えた！ 鈴 +2・上等のお守り' }); }
     else r.rewardTaken = true;
     s.gold += 4 + s.area * 2;
   } else if (r.kind === 'boss') {
@@ -448,11 +453,11 @@ export function hurtPlayer(s, dmg, sx, sy) {
 }
 
 // ---------------- お守り ----------------
-export function offerBoons(s, spirit) {
+export function offerBoons(s, spirit, minRar = 0) {
   const owned = Object.entries(s.boons).filter(([, b]) => b && b.spirit === spirit).map(([k]) => k);
   const slots = shuffle(s, ['atk', 'sp', 'dash', 'cast', 'pas']).sort((a, b) => (owned.includes(a) ? 1 : 0) - (owned.includes(b) ? 1 : 0));
   const opts = slots.slice(0, 3).map(slot => {
-    const r = rnd(s), rar = r < 0.06 ? 2 : r < 0.32 ? 1 : 0;
+    const r = rnd(s), rar = Math.max(minRar, minRar ? (r < 0.3 ? 2 : 1) : r < 0.06 ? 2 : r < 0.32 ? 1 : 0);
     return { spirit, slot, rar };
   });
   return { kind: 'boon', spirit, opts };
@@ -510,7 +515,7 @@ function collect(s, k) {
   k.got = true;
   if (k.kind === 'coin') { s.gold += 1; snd(s, 'coin'); return; }
   if (k.reward) s.room.rewardTaken = true;
-  if (k.kind === 'boon') { s.pend = offerBoons(s, k.spirit); s.room.rewardTaken = false; snd(s, 'orb'); }
+  if (k.kind === 'boon') { s.pend = offerBoons(s, k.spirit, k.trial ? 1 : 0); s.room.rewardTaken = false; snd(s, 'orb'); }
   else if (k.kind === 'gold') { const g = 35 + s.area * 15; s.gold += g; snd(s, 'coin'); fx(s, 'toast', { text: `銭 +${g}` }); }
   else if (k.kind === 'heal') { const h = Math.round(p.maxHp * (k.big ? 0.5 : k.small ? 0.15 : 0.3)); p.hp = Math.min(p.maxHp, p.hp + h); snd(s, 'heal'); fx(s, 'toast', { text: `体力 +${h}` }); }
   else if (k.kind === 'stone') { p.stones++; snd(s, 'buy'); fx(s, 'toast', { text: '力の石：与えるダメージ +10%' }); }

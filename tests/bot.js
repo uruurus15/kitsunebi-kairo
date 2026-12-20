@@ -69,7 +69,7 @@ export function makeBot(rand) {
       aim = Math.atan2(e.y - p.y, e.x - p.x);
       const want = e.id === 'bomber' && e.state === 'fuse' ? 60 : e.isBoss && e.id === 'gasha' ? 28 : 20;
       if (!flee) {
-        if (bd > want) { vx += Math.cos(aim); vy += Math.sin(aim); }
+        if (bd > want) { const w = nextWaypoint(s, e.x, e.y); const a = Math.atan2(w.y - p.y, w.x - p.x); vx += Math.cos(a); vy += Math.sin(a); }
         else if (bd < want - 10) { vx -= Math.cos(aim); vy -= Math.sin(aim); }
       }
       if (bd < 30) inp |= K.ATK;

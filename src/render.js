@@ -146,13 +146,15 @@ export function createRenderer(canvas) {
     for (const d of doors) {
       const X = d.x, open = r.open && r.rewardTaken;
       // 鳥居
-      ctx.fillStyle = '#7a1a14'; ctx.fillRect(X - 16, RY0 - 34, 32, 4);
-      ctx.fillStyle = '#c83a2a'; ctx.fillRect(X - 18, RY0 - 38, 36, 4); ctx.fillRect(X - 13, RY0 - 34, 3, 34); ctx.fillRect(X + 10, RY0 - 34, 3, 34);
+      if (d.trial) { const k = 0.35 + 0.25 * Math.sin(frame * 0.12); ctx.fillStyle = `rgba(200,120,255,${k})`; ctx.beginPath(); ctx.ellipse(X, RY0 - 16, 26, 24, 0, 0, 6.28); ctx.fill(); }
+      ctx.fillStyle = d.trial ? '#3a1450' : '#7a1a14'; ctx.fillRect(X - 16, RY0 - 34, 32, 4);
+      ctx.fillStyle = d.trial ? '#8a40c8' : '#c83a2a'; ctx.fillRect(X - 18, RY0 - 38, 36, 4); ctx.fillRect(X - 13, RY0 - 34, 3, 34); ctx.fillRect(X + 10, RY0 - 34, 3, 34);
       ctx.fillStyle = open ? `rgba(255,220,150,${0.35 + 0.2 * Math.sin(frame * 0.1)})` : 'rgba(0,0,0,0.6)';
       ctx.fillRect(X - 10, RY0 - 30, 20, 30);
       if (!open) { ctx.fillStyle = '#d8c8a0'; ctx.fillRect(X - 10, RY0 - 20, 20, 2); for (let i = 0; i < 3; i++) ctx.fillRect(X - 7 + i * 6, RY0 - 18, 2, 5); }
       // ごほうびの印
       if (d.reward || d.kind === 'shop' || d.kind === 'boss') drawRewardIcon(X, RY0 - 13, d, open);
+      if (d.trial) { ctx.fillStyle = '#f0d8ff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('試し', X, RY0 + 9); ctx.textAlign = 'left'; }
     }
   }
   function drawRewardIcon(X, Y, d, open) {
