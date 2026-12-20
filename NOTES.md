@@ -20,3 +20,4 @@
 - 2026.12.21a: 組み合わせのお守り（DUOS in data.js、5種。boonLog に両方の elem があり、片方の精霊のお守りの選択肢で DUO_P=0.4 で3枚目が slot duo に。s.duo[id]。湯けむり=燃え+凍えに×1.5（dmgMul）、雷神の盾=被弾で半径70に40（hurtPlayer）、月の篝火=燃えた敵を倒すと+2（killEnemy）、凍て雷=凍えた敵への zap ×1.6（hit）、月の守り=部屋を片づけると shield（roomCleared））。テスト40回は前とほぼ同じ、奥の院は少し楽に（誓い3つ 9/21→16/25）。
 - 2026.12.21b: 敵「分かれ火」wari（hp44 cost2.5 chase、ENEMIES[].split=wisp → 倒すとひとだま2匹、fx split）。エリア2〜4に出る。テスト40回は前とほぼ同じ。
 - 2026.12.21c: 実績12個（src/ach.js、save.ach、save.bellsTotal。endRun と祠の強化の後に achieve、右上 #achpop、タイトルに「実績」）。
+- 2026.12.21d: 6つ目の精霊「鎌鼬」kamaitachi（elem wind、緑）。攻撃=3段目で風の刃（blade 弾、貫く、src wind）、大技=輪 R54＋吹き飛ばし、ダッシュ=触れた敵を切る（dashId）、術=3方向 55%、加護=移動+10%・ダッシュ回復+15%。組み合わせ「火炎旋風」（風＋火: 燃えている敵へ風のダメージ2倍）。テスト40回は前とほぼ同じ。

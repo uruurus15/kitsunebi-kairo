@@ -34,6 +34,7 @@ export const SPIRITS = {
   yuki: { name: '雪女', elem: 'frost', color: '#9fe8ff', word: '凍える冷気' },
   koma: { name: '狛犬', elem: 'guard', color: '#e8c890', word: '守りと力' },
   tsuki: { name: '月兎', elem: 'moon', color: '#d8c8ff', word: '満ちる月' },
+  kamaitachi: { name: '鎌鼬', elem: 'wind', color: '#a8f0c8', word: '吹き抜ける風' },
 };
 export const SLOT_NAME = { atk: '攻撃', sp: '大技', dash: 'ダッシュ', cast: '術', pas: '加護', duo: '組み合わせ' };
 // 組み合わせのお守り: 2つの精霊のお守りを両方持っていると、そのどちらかのお守りの選択肢に出ることがある
@@ -42,6 +43,7 @@ export const DUOS = {
   raijin: { name: '雷神の盾', elems: ['thunder', 'guard'], text: '攻撃を受けると、まわりに雷が走る（40ダメージ）' },
   kagari: { name: '月の篝火', elems: ['fire', 'moon'], text: '燃えている敵を倒すと、体力が 2 回復' },
   itekaminari: { name: '凍て雷', elems: ['frost', 'thunder'], text: '凍えている敵への雷のダメージ 1.6倍' },
+  kaenbo: { name: '火炎旋風', elems: ['wind', 'fire'], text: '燃えている敵への風のダメージ 2倍' },
   tsukimamori: { name: '月の守り', elems: ['moon', 'guard'], text: '部屋を片づけるたびに、攻撃を1回防ぐ守りがつく' },
 };
 export const DUO_P = 0.4;
@@ -86,6 +88,13 @@ export function boonText(spirit, slot, k) {
       dash: `ダッシュのあと1.5秒、与えるダメージ +${n(30)}%`,
       cast: `術が敵を貫いて飛ぶ（術 +${n(20)}%）`,
       pas: `部屋を祓うたびに体力 +${n(8)}`,
+    },
+    wind: {
+      atk: `3段目の攻撃で風の刃が飛ぶ（${n(14)} ダメージ、敵を貫く）`,
+      sp: `大技の輪が広がり、敵を吹き飛ばす（大技 +${n(10)}%）`,
+      dash: `ダッシュで触れた敵を切り裂く（${n(12)} ダメージ）`,
+      cast: `術が 3 方向に分かれて飛ぶ（1発 ${n(55)}%）`,
+      pas: `動きが ${n(10)}% 速く、ダッシュの回復も速くなる`,
     },
   };
   return T[e][slot];

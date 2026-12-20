@@ -30,7 +30,7 @@ export function newRun(meta = {}, seed = 1) {
       spT: 0, spCd: 0, spId: 0, castN: 2 + lv('cast'), castMax: 2 + lv('cast'), castCd: 0,
       shield: false, revive: lv('revive'), dmgMul: 1 + 0.08 * lv('atk'), stones: 0, moving: false,
     },
-    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0, moon: 0 }, boonLog: [], duo: {},
+    boons: { atk: null, sp: null, dash: null, cast: null }, pas: { fire: 0, thunder: 0, frost: 0, guard: 0, moon: 0, wind: 0 }, boonLog: [], duo: {},
     gold: 0, bells: 0, kills: 0, roomsCleared: 0,
     enemies: [], bullets: [], shots: [], zones: [], warns: [], picks: [], nums: [], later: [],
     room: null, pend: null, over: null, uid: 1, banner: null,
@@ -248,25 +248,30 @@ function updatePlayer(s, inp, P, aim) {
   if (aim !== undefined && aim !== null) p.face = aim;
   else if ((mx || my) && p.atkT === 0 && p.spT === 0) p.face = Math.atan2(my, mx);
   // ダッシュの回復
-  if (p.dashN < p.dashMax) { if (++p.dashCd >= 38) { p.dashN++; p.dashCd = 0; } }
+  if (p.dashN < p.dashMax) { if (++p.dashCd >= 38 / (1 + 0.15 * s.pas.wind)) { p.dashN++; p.dashCd = 0; } }
   if (p.castN < p.castMax) { if (++p.castCd >= 210) { p.castN++; p.castCd = 0; snd(s, 'ammo'); } }
   // ダッシュ
   if ((P & K.DASH) && p.dashN > 0 && p.dashT === 0) {
     p.dashAng = (mx || my) ? Math.atan2(my, mx) : p.face;
-    p.dashT = 9; p.dashN--; p.inv = Math.max(p.inv, 13); p.atkT = 0; p.combo = 0; p.queued = false; p.spT = 0;
+    p.dashT = 9; p.dashId = (p.dashId || 0) + 1; p.dashN--; p.inv = Math.max(p.inv, 13); p.atkT = 0; p.combo = 0; p.queued = false; p.spT = 0;
     snd(s, 'dash'); dashStart(s);
   }
   if (p.dashT > 0) {
     p.dashT--;
     p.x += Math.cos(p.dashAng) * 4.6; p.y += Math.sin(p.dashAng) * 4.6;
     if (s.boons.dash && SPIRITS[s.boons.dash.spirit].elem === 'fire' && p.dashT % 2 === 0) s.zones.push({ kind: 'fire', x: p.x, y: p.y, r: 10, t: 150, dps: 5 * rk(s.boons.dash) });
+    if (s.boons.dash && SPIRITS[s.boons.dash.spirit].elem === 'wind') for (const e of s.enemies) {
+      if (e.dead || e.spawnT > 0 || e.alpha < 0.5 || e.windDash === p.dashId || dist(p, e) - e.r > 12) continue;
+      e.windDash = p.dashId; hit(s, e, 12 * rk(s.boons.dash), 'wind', 1.2); fx(s, 'windCut', { x: e.x, y: e.y, ang: p.dashAng });
+    }
     if (p.dashT === 0) dashEnd(s);
     fx(s, 'after', { x: p.x, y: p.y });
   } else {
     const slow = (p.atkT > 0 || p.spT > 0) ? 0.35 : 1;
     let vx = mx, vy = my;
     if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
-    p.x += vx * 1.6 * slow + p.kx; p.y += vy * 1.6 * slow + p.ky;
+    const ws = 1 + 0.1 * s.pas.wind;
+    p.x += vx * 1.6 * ws * slow + p.kx; p.y += vy * 1.6 * ws * slow + p.ky;
   }
   p.kx *= 0.8; p.ky *= 0.8;
   collideRoom(s, p);
@@ -301,7 +306,8 @@ function updatePlayer(s, inp, P, aim) {
     p.castN--;
     const b = s.boons.cast, el = b ? SPIRITS[b.spirit].elem : null;
     const big = el === 'guard';
-    s.shots.push({ x: p.x + Math.cos(p.face) * 8, y: p.y + Math.sin(p.face) * 8, vx: Math.cos(p.face) * 4.4, vy: Math.sin(p.face) * 4.4, r: big ? 7 : 4, dmg: 26 * (big ? 1 + 0.5 * rk(b) : el === 'moon' ? 1 + 0.2 * rk(b) : 1), life: 80, el });
+    const angs = el === 'wind' ? [-0.32, 0, 0.32] : [0];
+    for (const da of angs) { const a = p.face + da; s.shots.push({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, vx: Math.cos(a) * 4.4, vy: Math.sin(a) * 4.4, r: big ? 7 : 4, dmg: 26 * (big ? 1 + 0.5 * rk(b) : el === 'moon' ? 1 + 0.2 * rk(b) : el === 'wind' ? 0.55 * rk(b) : 1), life: 80, el }); }
     snd(s, 'cast');
   }
 }
@@ -314,6 +320,8 @@ function startSwing(s, sp) {
   p.kx += Math.cos(p.face) * (p.combo === 3 ? 1.2 : 0.6); p.ky += Math.sin(p.face) * (p.combo === 3 ? 1.2 : 0.6);
   snd(s, p.combo === 3 ? 'slash3' : 'slash');
   fx(s, 'swing', { combo: p.combo });
+  const wb = s.boons.atk;
+  if (p.combo === 3 && wb && SPIRITS[wb.spirit].elem === 'wind') s.shots.push({ x: p.x + Math.cos(p.face) * 10, y: p.y + Math.sin(p.face) * 10, vx: Math.cos(p.face) * 5, vy: Math.sin(p.face) * 5, r: 6, dmg: 14 * rk(wb), life: 34, el: 'wind', blade: true, ang: p.face });
 }
 
 function swingHits(s) {
@@ -340,19 +348,20 @@ function swingHits(s) {
 }
 
 function specialHits(s) {
-  const p = s.p, R = 38;
   const b = s.boons.sp, el = b && SPIRITS[b.spirit].elem;
+  const p = s.p, R = el === 'wind' ? 54 : 38;
   let dmg = 22;
   if (el === 'fire') dmg *= 1.2;
   if (el === 'frost') dmg *= 1 + 0.15 * rk(b);
   if (el === 'guard') dmg *= 1 + 0.45 * rk(b);
   if (el === 'moon') dmg *= 1 + 0.2 * rk(b);
-  fx(s, 'spin', { x: p.x, y: p.y, el });
+  if (el === 'wind') dmg *= 1 + 0.1 * rk(b);
+  fx(s, 'spin', { x: p.x, y: p.y, el, big: el === 'wind' });
   let moonN = 0;
   for (const e of s.enemies) {
     if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
     if (dist(p, e) - e.r > R) continue;
-    hit(s, e, dmg, 'sp', 3.4);
+    hit(s, e, dmg, 'sp', el === 'wind' ? 7 : 3.4);
     if (el === 'moon' && moonN < 5) { moonN++; moonHeal(s, e, rk(b)); }
     if (e.dead) continue;
     if (el === 'fire') burn(e, 6 * rk(b));
@@ -419,7 +428,7 @@ export function dmgMul(s, e) {
 
 function hit(s, e, base, src, kb) {
   if (e.dead) return;
-  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1)));
+  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
   e.hp -= d; e.flash = 6;
   s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
   if (kb && !e.heavy) { const a = angTo(s.p, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
@@ -546,10 +555,11 @@ function updateShots(s) {
     let end = --q.life <= 0 || blocked(s, q.x, q.y, 2);
     if (!end) for (const e of s.enemies) {
       if (e.dead || e.spawnT > 0 || e.alpha < 0.5) continue;
+      if (q.blade) { if (!q.hitSet) q.hitSet = new Set(); if (q.hitSet.has(e)) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { q.hitSet.add(e); hit(s, e, q.dmg, 'wind', 1.4); fx(s, 'windCut', { x: e.x, y: e.y, ang: q.ang }); } continue; }
       if (q.el === 'moon') { if (!q.hitSet) q.hitSet = new Set(); if (q.hitSet.has(e)) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { q.hitSet.add(e); hit(s, e, q.dmg, 'cast', 2.5); q.target = e; fx(s, 'castPop', { x: e.x, y: e.y, el: 'moon' }); } continue; }
       if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { hit(s, e, q.dmg, 'cast', 2.5); end = true; q.target = e; break; }
     }
-    if (end) { q.dead = true; castBurst(s, q); }
+    if (end) { q.dead = true; if (q.blade) fx(s, 'castPop', { x: q.x, y: q.y, el: 'wind' }); else castBurst(s, q); }
   }
   s.shots = s.shots.filter(q => !q.dead);
 }
