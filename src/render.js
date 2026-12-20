@@ -77,6 +77,7 @@ export function createRenderer(canvas) {
       case 'split': burst(e.x, e.y, 16, '#b89aff', 2.4, 24, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 5, color: '#d8c8ff', add: true }); break;
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
+      case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
       case 'bossdie': for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
       case 'spin': if (e.big) P({ x: e.x, y: e.y, ring: true, life: 16, size: 40, color: '#d8ffe8', grow: 1.4 }); P({ x: e.x, y: e.y, ring: true, life: 12, size: 26, color: e.el ? ELEM_COL[e.el] : '#ffd090', grow: 1.2 }); burst(e.x, e.y, 12, e.el ? ELEM_COL[e.el] : '#ffd090', 3, 14, 2, true); break;
@@ -182,6 +183,7 @@ export function createRenderer(canvas) {
     else if (k === 'heal') { ctx.fillStyle = '#f0e0e8'; ctx.beginPath(); ctx.arc(X - 2, Y, 2.5, 0, 6.28); ctx.arc(X + 2, Y, 2.5, 0, 6.28); ctx.fill(); ctx.fillStyle = '#7ac070'; ctx.fillRect(X - 5, Y - 1, 10, 1); }
     else if (k === 'hpUp') { ctx.fillStyle = '#f0e8d0'; ctx.fillRect(X - 3, Y - 5, 6, 10); ctx.fillStyle = '#c8302a'; ctx.fillRect(X - 1, Y - 3, 2, 6); ctx.fillRect(X - 2, Y - 1, 4, 1); }
     else if (k === 'stone') { ctx.fillStyle = '#c070ff'; ctx.beginPath(); ctx.moveTo(X, Y - 5); ctx.lineTo(X + 4, Y); ctx.lineTo(X, Y + 5); ctx.lineTo(X - 4, Y); ctx.fill(); }
+    else if (k === 'tsuzura') { ctx.fillStyle = '#a8783a'; ctx.fillRect(X - 5, Y - 3, 10, 7); ctx.fillStyle = '#c89a50'; ctx.fillRect(X - 5, Y - 5, 10, 3); ctx.fillStyle = '#6a4a20'; for (let i = -3; i <= 3; i += 3) ctx.fillRect(X + i, Y - 3, 1, 7); ctx.fillRect(X - 5, Y, 10, 1); ctx.fillStyle = '#d83a2a'; ctx.fillRect(X - 1, Y - 5, 2, 9); }
     else if (k === 'bells') { ctx.fillStyle = '#ffd860'; ctx.beginPath(); ctx.arc(X, Y, 4, Math.PI, 0); ctx.fill(); ctx.fillRect(X - 4, Y, 8, 2); }
     else if (k === 'shop') { ctx.fillStyle = '#e8c050'; ctx.fillRect(X - 4, Y - 4, 8, 8); ctx.fillStyle = '#7a5a10'; ctx.fillRect(X - 1, Y - 1, 2, 2); }
     else if (k === 'boss') { ctx.fillStyle = '#ff5050'; ctx.beginPath(); ctx.arc(X, Y, 4, 0, 6.28); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(X - 2, Y - 1, 1, 2); ctx.fillRect(X + 1, Y - 1, 1, 2); }

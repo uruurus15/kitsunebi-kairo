@@ -121,4 +121,4 @@ export const VOWS = [
 ];
 export const vowMul = vows => 1 + VOWS.reduce((a, v) => a + (vows && vows[v.id] ? v.bonus : 0), 0);
 
-export const REWARD_NAME = { boon: 'お守り', gold: '銭', heal: '回復の団子', stone: '力の石', bells: '鈴' };
+export const REWARD_NAME = { boon: 'お守り', gold: '銭', heal: '回復の団子', stone: '力の石', bells: '鈴', tsuzura: '葛籠（開けるまで中身はわからない）' };
