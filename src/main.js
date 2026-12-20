@@ -1,6 +1,7 @@
 // main.js — 画面の切り替え・ループ・保存
 import { VW, VH } from './core.js';
 import { newRun, step, chooseBoon, summary, AREAS, ROOMS_PER_AREA } from './sim.js';
+import { ACH, checkAch } from './ach.js';
 import { SPIRITS, SLOT_NAME, RARITY, BOSSES, META, REWARD_NAME, boonText, VOWS, vowMul, DUOS } from './data.js';
 import { createRenderer } from './render.js';
 import { readInput, readAim, onKey, bindMouse } from './input.js';
@@ -34,7 +35,33 @@ function fit() {
 window.addEventListener('resize', fit); fit();
 
 // ---------- 画面 ----------
-const screens = ['title', 'shrine', 'howto', 'pause', 'result'];
+const screens = ['title', 'shrine', 'howto', 'pause', 'result', 'ach'];
+// 実績
+let achQ = [], achBusy = false;
+function achieve(c) {
+  const got = checkAch(save, c);
+  if (!got.length) return;
+  writeSave();
+  achQ.push(...got); if (!achBusy) popAch();
+}
+function popAch() {
+  const a = achQ.shift(); if (!a) { achBusy = false; return; }
+  achBusy = true;
+  const el = $('achpop'); el.innerHTML = `<small>実績</small><b>${a.name}</b><i>${a.desc}</i>`;
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  audio.play('boon');
+  setTimeout(popAch, 2600);
+}
+function buildAch() {
+  const box = $('ach-list'); box.innerHTML = '';
+  const have = save.ach || {};
+  for (const a of ACH) {
+    const d = document.createElement('div'); d.className = 'achrow' + (have[a.id] ? ' got' : '');
+    d.innerHTML = `<b>${have[a.id] ? '★' : '☆'} ${a.name}</b><span>${a.desc}</span>`;
+    box.appendChild(d);
+  }
+  $('ach-count').textContent = `${ACH.filter(a => have[a.id]).length} / ${ACH.length}`;
+}
 let shownAt = 0;
 function show(name) {
   if (name !== mode) shownAt = performance.now();
@@ -50,6 +77,9 @@ function click(id, fn) { $(id).addEventListener('click', () => { if (performance
 click('b-start', () => startRun());
 click('b-shrine', () => openShrine('title'));
 click('b-howto', () => show('howto'));
+click('b-ach', () => { buildAch(); show('ach'); });
+click('b-ach-back', () => show('title'));
+if (checkAch(save).length) writeSave();
 click('b-how-back', () => show('title'));
 click('b-shrine-back', () => show(shrineFrom === 'result' ? 'result' : 'title'));
 click('b-resume', () => show('play'));
@@ -85,7 +115,7 @@ function renderShrine() {
     b.addEventListener('click', () => {
       audio.unlock();
       if (lv >= max || save.bells < cost) { audio.play('no'); return; }
-      save.bells -= cost; save.lv[m.id] = lv + 1; writeSave(); audio.play('boon'); renderShrine();
+      save.bells -= cost; save.lv[m.id] = lv + 1; writeSave(); audio.play('boon'); renderShrine(); achieve({});
       const btns = $('shrine-list').querySelectorAll('button'); const i = META.indexOf(m); if (btns[i]) btns[i].focus({ preventScroll: true });
     });
     row.appendChild(b); box.appendChild(row);
@@ -118,7 +148,7 @@ function endRun() {
   const sm = summary(s);
   save.runs++; if (s.over === 'win') save.wins++;
   const vm = vowMul(s.vows), vowBonus = Math.round(s.bells * (vm - 1));
-  save.bells += s.bells + vowBonus;
+  save.bells += s.bells + vowBonus; save.bellsTotal = (save.bellsTotal || 0) + s.bells + vowBonus;
   const score = b => b.deepWin ? 200 : b.win && b.area < 3 ? 99 : b.area >= 3 ? 100 + b.roomNo : b.area * 10 + b.roomNo;
   if (s.deepWin) save.deepWins = (save.deepWins || 0) + 1;
   const cur = { area: s.area, roomNo: s.roomNo, win: s.over === 'win', deepWin: !!s.deepWin };
@@ -126,6 +156,7 @@ function endRun() {
   let rec = false;
   if (deep > prev) { save.best = cur; rec = true; }
   writeSave();
+  achieve({ area: s.area, win: s.over === 'win', kills: sm.kills, time: sm.time, duo: s.duo, boonLog: s.boonLog, vows: Object.values(s.vows || {}).filter(Boolean).length });
   const where = s.deepWin ? '奥の院の奥まで' : s.over === 'win' ? '本殿の奥まで（帰還）' : `${AREAS[s.area].name}・${s.room.kind === 'boss' ? 'ボスの間' : s.room.kind === 'shop' ? '店' : (s.roomNo + 1) + '部屋目'}`;
   const m = Math.floor(sm.time / 60), sec = Math.floor(sm.time % 60);
   $('res-body').innerHTML = `

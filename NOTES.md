@@ -19,3 +19,4 @@
 - 2026.12.20j: 四つ目のエリア「奥の院」（えらんだ人だけ。本殿の主のあと 帰る（踏破）/奥の院へ の2つの扉、BASE_AREAS=3。theme moon、hpMul 3.4 dmgMul 2.4、budget 19〜27。ボス 月下の妖狐 yoko hp2600 dmg17: foxfire（追う青い火）/tails（扇の光の筋、すきまでよける）/pounce（印→跳びかかり）/怒り nine（9本がまわる）/鎌鼬を呼ぶ。抜けると鈴+30、save.deepWins、best の順位は deepWin 200 > 奥の院の途中 100+部屋 > 踏破 99）。テスト40回: 強化そこそこ 奥へ23→16抜け、いっぱい 27/27、誓い3つ 21→9。
 - 2026.12.21a: 組み合わせのお守り（DUOS in data.js、5種。boonLog に両方の elem があり、片方の精霊のお守りの選択肢で DUO_P=0.4 で3枚目が slot duo に。s.duo[id]。湯けむり=燃え+凍えに×1.5（dmgMul）、雷神の盾=被弾で半径70に40（hurtPlayer）、月の篝火=燃えた敵を倒すと+2（killEnemy）、凍て雷=凍えた敵への zap ×1.6（hit）、月の守り=部屋を片づけると shield（roomCleared））。テスト40回は前とほぼ同じ、奥の院は少し楽に（誓い3つ 9/21→16/25）。
 - 2026.12.21b: 敵「分かれ火」wari（hp44 cost2.5 chase、ENEMIES[].split=wisp → 倒すとひとだま2匹、fx split）。エリア2〜4に出る。テスト40回は前とほぼ同じ。
+- 2026.12.21c: 実績12個（src/ach.js、save.ach、save.bellsTotal。endRun と祠の強化の後に achieve、右上 #achpop、タイトルに「実績」）。
