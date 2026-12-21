@@ -62,14 +62,45 @@ function placeJars(s) {
   return out;
 }
 export const FIRE_JAR_R = 46;
+// 石灯籠: 斬るか術を当てると火が入り、その部屋のあいだ TORO_CD ごとに近くの妖へ狐火を飛ばす（主人公の味方）
+export const TORO_CD = 75, TORO_R = 150;
+export const toroDmg = s => 9 + s.area * 5;
+function placeToro(s) {
+  const base = (s.seed * 17 + s.area * 6151 + s.roomNo * 92821 + (s.kills || 0) * 389) | 0;
+  const n = 1 + (hsh(base) < 0.4 ? 1 : 0);
+  const spots = [[150, 120], [330, 120], [150, 220], [330, 220], [240, 100], [100, 170], [380, 170]];
+  for (let k = 0, got = 0; got < n && k < 20; k++) {
+    const [x, y] = spots[Math.floor(hsh(base + k * 37) * spots.length)];
+    if (blocked(s, x, y, 12) || s.props.some(o => Math.hypot(o.x - x, o.y - y) < 40) || Math.hypot(x - 240, y - 232) < 60) continue;
+    s.props.push({ x, y, r: 8, toro: true, lit: false, t: 0 }); got++;
+  }
+}
+function lightToro(s, o) {
+  if (o.lit) return;
+  o.lit = true; o.t = TORO_CD - 20; s.toros = (s.toros || 0) + 1;
+  fx(s, 'toroLit', { x: o.x, y: o.y }); snd(s, 'cast');
+}
+function toroStep(s) {
+  for (const o of s.props) {
+    if (!o.toro || !o.lit) continue;
+    if (++o.t < TORO_CD) continue;
+    let best = null, bd = TORO_R;
+    for (const e of s.enemies) { if (e.dead || e.spawnT > 0) continue; const d = Math.hypot(e.x - o.x, e.y - o.y) - e.r; if (d < bd) { bd = d; best = e; } }
+    if (!best) continue;
+    o.t = 0; s.toroHits = (s.toroHits || 0) + 1;
+    fx(s, 'toroBolt', { x1: o.x, y1: o.y - 10, x2: best.x, y2: best.y });
+    hit(s, best, toroDmg(s), 'toro', 1.2);
+  }
+}
 function breakJar(s, o) {
+  if (o.toro) { lightToro(s, o); return; }
   o.dead = true; s.jars = (s.jars || 0) + 1;
   fx(s, 'jar', { x: o.x, y: o.y, fire: o.fire }); snd(s, 'jar');
   if (o.fire) { // 火の壺: 爆ぜて、まわりの妖に傷と火（主人公には当たらない）。近くの壺もつられて割れる
     s.fireJars = (s.fireJars || 0) + 1;
     fx(s, 'blast', { x: o.x, y: o.y, el: 'fire', r: FIRE_JAR_R }); snd(s, 'boom'); s.shake = Math.max(s.shake, 8); s.hitstop = Math.max(s.hitstop, 4);
     for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(e.x - o.x, e.y - o.y) < FIRE_JAR_R + e.r) { hit(s, e, 30 + s.area * 8, 'blast', 3.5); if (!e.dead) burn(e, 4); }
-    for (const q of s.props) if (!q.dead && Math.hypot(q.x - o.x, q.y - o.y) < FIRE_JAR_R) breakJar(s, q);
+    for (const q of s.props) if (!q.dead && !(q.toro && q.lit) && Math.hypot(q.x - o.x, q.y - o.y) < FIRE_JAR_R) breakJar(s, q);
   }
   if (o.drop === 'coin') for (let i = 0; i < o.n; i++) { const a = i / o.n * 6.28 + o.x; s.picks.push({ kind: 'coin', x: o.x, y: o.y, r: 4, t: 0, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6 }); }
   else if (o.drop === 'heal') s.picks.push({ kind: 'heal', small: true, x: o.x, y: o.y, r: 7, t: 0 });
@@ -85,6 +116,7 @@ function enterRoom(s, door) {
   };
   s.enemies = []; s.bullets = []; s.shots = []; s.zones = []; s.warns = []; s.picks = []; s.later = []; s.boss = null;
   s.props = door.kind === 'combat' ? placeJars(s) : [];
+  if (door.kind === 'combat' && s.roomNo >= 1) placeToro(s);
   const p = s.p;
   p.x = 240; p.y = 232; p.dashT = 0; p.atkT = 0; p.spT = 0; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 30);
   if (door.kind === 'combat') {
@@ -216,6 +248,7 @@ export function step(s, input, aim) {
   updatePlayer(s, input, P, aim);
   // 波
   if (r.kind === 'combat' && !r.cleared) {
+    toroStep(s);
     r.waveT++;
     const alive = s.enemies.filter(e => !e.dead).length;
     if (r.wave < r.waves.length && (r.wave === 0 && r.t > 30 || alive <= (r.horde ? 3 : 1) || r.waveT > 60 * (r.horde ? 14 : 22))) {
@@ -398,7 +431,7 @@ function swingHits(s) {
     if (el === 'thunder') chain(s, e, 1 + Math.floor(rk(b)), 6 * rk(b));
   }
   for (const o of s.props || []) {
-    if (o.dead) continue;
+    if (o.dead || (o.toro && o.lit)) continue;
     const d = Math.hypot(o.x - p.x, o.y - p.y);
     if (d - o.r > range || (d > o.r && Math.abs(angDiff(p.atkAng, Math.atan2(o.y - p.y, o.x - p.x))) > half + o.r / d)) continue;
     breakJar(s, o);
@@ -654,7 +687,7 @@ function updateShots(s) {
       if (q.el === 'moon') { if (!q.hitSet) q.hitSet = new Set(); if (q.hitSet.has(e)) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { q.hitSet.add(e); hit(s, e, q.dmg, 'cast', 2.5); q.target = e; fx(s, 'castPop', { x: e.x, y: e.y, el: 'moon' }); } continue; }
       if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { hit(s, e, q.dmg, 'cast', 2.5); end = true; q.target = e; break; }
     }
-    if (!end) for (const o of s.props || []) if (!o.dead && Math.hypot(q.x - o.x, q.y - o.y) < q.r + o.r) { breakJar(s, o); if (!q.blade && q.el !== 'moon') { end = true; break; } }
+    if (!end) for (const o of s.props || []) if (!o.dead && !(o.toro && o.lit) && Math.hypot(q.x - o.x, q.y - o.y) < q.r + o.r) { breakJar(s, o); if (!q.blade && q.el !== 'moon') { end = true; break; } }
     if (end) { q.dead = true; if (q.blade) fx(s, 'castPop', { x: q.x, y: q.y, el: 'wind' }); else castBurst(s, q); }
   }
   s.shots = s.shots.filter(q => !q.dead);

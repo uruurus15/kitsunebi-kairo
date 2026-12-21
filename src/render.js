@@ -85,6 +85,8 @@ export function createRenderer(canvas) {
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
       case 'kuji': burst(e.x, e.y - 8, e.res === '大吉' ? 26 : 12, e.res === '大吉' ? '#ffd040' : e.res === '凶' ? '#7a6a8a' : '#f0e0c0', e.res === '大吉' ? 2.6 : 1.6, 24, 2, e.res === '大吉'); if (e.res === '大吉') s.shake = Math.max(s.shake || 0, 6); break;
+      case 'toroLit': burst(e.x, e.y - 10, 14, '#ffc060', 1.8, 24, 2, true); P({ x: e.x, y: e.y - 10, ring: true, life: 18, size: 6, color: '#ffd080', grow: 1.6 }); break;
+      case 'toroBolt': P({ kind: 'line', x: e.x1, y: e.y1, x2: e.x2, y2: e.y2, life: 12, color: '#ffb050' }); P({ kind: 'line', x: e.x1, y: e.y1 + 1, x2: e.x2, y2: e.y2 + 1, life: 8, color: '#fff0c0' }); burst(e.x2, e.y2, 8, '#ffa040', 1.8, 16, 2, true); break;
       case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
       case 'bossdie': finT = 1; finX = e.x; finY = e.y; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, life: 70, size: 2, color: '#ffe0a0', add: true, drag: 0.99 }); } for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'chain': burst(e.x, e.y, 14, '#ffd040', 2.4, 30, 2, true); P({ x: e.x, y: e.y, ring: true, life: 24, size: 6, color: '#ffe070' }); s.nums.push({ x: e.x, y: e.y - 16, v: `${e.n}連討 銭+${e.g}`, t: 0, c: '#ffd040' }); break;
@@ -357,6 +359,18 @@ export function createRenderer(canvas) {
 
   // ---------- 敵 ----------
   function drawJar(o) {
+    if (o.toro) { // 石灯籠: 火が入ると窓がともり、まわりがほのかに明るい
+      const x = Math.round(o.x), y = Math.round(o.y), fl = Math.sin(frame * 0.25 + o.x) * 0.5 + 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 6, 9, 3, 0, 0, 6.28); ctx.fill();
+      if (o.lit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y - 8, 2, x, y - 8, 34); g.addColorStop(0, 'rgba(255,190,90,' + (0.28 + fl * 0.08).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - 8, 34, 0, 6.28); ctx.fill(); ctx.restore(); }
+      ctx.fillStyle = '#6a6a72'; ctx.fillRect(x - 6, y + 2, 12, 4); ctx.fillRect(x - 2, y - 4, 4, 7); // 台と竿
+      ctx.fillStyle = '#8a8a94'; ctx.fillRect(x - 5, y - 6, 10, 2); // 中台
+      ctx.fillStyle = '#7a7a84'; ctx.fillRect(x - 4, y - 13, 8, 7); // 火袋
+      ctx.fillStyle = o.lit ? (fl > 0.5 ? '#ffd070' : '#ffb050') : '#2a2a32'; ctx.fillRect(x - 2, y - 11, 4, 4); // 窓
+      ctx.fillStyle = '#9a9aa4'; ctx.beginPath(); ctx.moveTo(x - 8, y - 13); ctx.lineTo(x, y - 18); ctx.lineTo(x + 8, y - 13); ctx.closePath(); ctx.fill(); // 笠
+      ctx.fillStyle = '#9a9aa4'; ctx.fillRect(x - 1, y - 20, 2, 2); // 宝珠
+      return;
+    }
     if (o.fire) { // 火の壺: 朱塗りに白い「火」、口から小さな火がちらつく
       const x = Math.round(o.x), y = Math.round(o.y), fl = Math.sin(frame * 0.3 + o.x) * 0.5 + 0.5;
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 5, 7, 2.5, 0, 0, 6.28); ctx.fill();
