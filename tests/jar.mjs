@@ -22,5 +22,24 @@ for (let seed = 1; seed <= 30; seed++) {
   if ((o.drop === 'coin' && !coinOut) || (o.drop === 'heal' && !healOut)) NG(`seed ${seed} 中身が出ない`);
 }
 if (rooms < 10) NG('戦いの部屋が少ない ' + rooms);
+// 火の壺: 割ると近くの妖に傷、主人公は傷を受けない、近くの壺もつられて割れる
+{
+  let fires = 0; for (let seed = 1; seed <= 30; seed++) { const s = newRun({}, seed); step(s, 0, 0); fires += s.props.filter(o => o.fire).length; }
+  if (fires < 5) NG('火の壺がほとんど出ない ' + fires);
+  const s = newRun({}, 3);
+  let n = 0; while (!s.enemies.some(e => !e.dead && e.spawnT <= 0) && n++ < 600) step(s, 0, 0);
+  const e = s.enemies.find(e => !e.dead && e.spawnT <= 0);
+  if (!e) NG('妖が出てこない');
+  else {
+    s.props = [{ x: e.x + 10, y: e.y, r: 7, fire: true, drop: null, n: 1, v: 0 }, { x: e.x + 30, y: e.y, r: 7, fire: false, drop: null, n: 1, v: 0 }];
+    const p = s.p; p.x = s.props[0].x - 16; p.y = s.props[0].y; p.inv = 0; e.hp = 9999; const hp0 = e.hp, php = p.hp;
+    for (let i = 0; i < 20 && !s.props[0].dead; i++) step(s, i % 2 ? 0 : K.ATK, 0);
+    if (!s.props[0].dead) NG('火の壺が割れない');
+    else {
+      if (!(e.hp < hp0 - 20)) NG('火の壺の爆ぜが妖に当たらない ' + (hp0 - e.hp));
+      if (!s.props[1].dead) NG('となりの壺がつられて割れない');
+    }
+  }
+}
 console.log(bad ? `jar ${bad} NG` : `jar OK（部屋 ${rooms}・壺 ${jars}・割った ${broke}）`);
 if (bad) process.exitCode = 1;

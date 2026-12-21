@@ -77,6 +77,7 @@ export function createRenderer(canvas) {
       case 'hit': burst(e.x, e.y, 5, '#fff', 2.2, 12, 2); P({ x: e.x, y: e.y, ring: true, life: 8, size: 3, color: '#fff' }); break;
       case 'split': burst(e.x, e.y, 16, '#b89aff', 2.4, 24, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 5, color: '#d8c8ff', add: true }); break;
       case 'jar': {
+        if (e.fire) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; P({ x: e.x, y: e.y - 3, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, life: 24, color: i % 2 ? '#ffd060' : '#ff6a2a', size: 2, add: true }); }
         for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + Math.random() * 0.5; P({ x: e.x, y: e.y - 3, vx: Math.cos(a) * (1 + Math.random() * 1.4), vy: Math.sin(a) * (1 + Math.random()) - 1.4, g: 0.12, life: 26, color: i % 3 ? '#a8603a' : '#e0b088', size: 2 }); }
         burst(e.x, e.y - 3, 5, 'rgba(220,200,170,0.6)', 0.8, 16, -0.02, 2);
         break;
@@ -355,6 +356,17 @@ export function createRenderer(canvas) {
 
   // ---------- 敵 ----------
   function drawJar(o) {
+    if (o.fire) { // 火の壺: 朱塗りに白い「火」、口から小さな火がちらつく
+      const x = Math.round(o.x), y = Math.round(o.y), fl = Math.sin(frame * 0.3 + o.x) * 0.5 + 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 5, 7, 2.5, 0, 0, 6.28); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,40,' + (0.12 + fl * 0.1) + ')'; ctx.beginPath(); ctx.arc(x, y - 2, 12, 0, 6.28); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#7a1a10'; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 6, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#c8301c'; ctx.beginPath(); ctx.ellipse(x - 0.5, y - 0.5, 5.5, 5, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#7a1a10'; ctx.fillRect(x - 3, y - 8, 6, 3); ctx.fillStyle = '#c8301c'; ctx.fillRect(x - 4, y - 9, 8, 2);
+      ctx.fillStyle = '#fff2d8'; ctx.fillRect(x - 1, y - 4, 1, 5); ctx.fillRect(x - 3, y - 2, 1, 2); ctx.fillRect(x + 1, y - 2, 1, 2); ctx.fillRect(x - 3, y + 1, 6, 1); // 火の字
+      ctx.fillStyle = fl > 0.5 ? '#ffd060' : '#ff8030'; ctx.fillRect(x - 1, y - 11 - Math.round(fl * 2), 2, 2 + Math.round(fl * 2));
+      return;
+    }
     const x = Math.round(o.x), y = Math.round(o.y), C = [['#8a4a2a', '#b86a3a', '#e0a070'], ['#3a4a6a', '#5a6a9a', '#a0b0d8'], ['#5a5a3a', '#7a7a4a', '#c0c088']][o.v];
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 5, 7, 2.5, 0, 0, 6.28); ctx.fill();
     ctx.fillStyle = C[0]; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 6, 0, 0, 6.28); ctx.fill();

@@ -55,15 +55,22 @@ function placeJars(s) {
     const x = side === 0 ? RX0 + 16 : side === 1 ? RX1 - 16 : RX0 + 30 + u * (RX1 - RX0 - 60);
     const y = side === 2 ? RY0 + 16 : side === 3 ? RY1 - 18 : RY0 + 30 + u * (RY1 - RY0 - 60);
     if (blocked(s, x, y, 10) || Math.hypot(x - 240, y - 232) < 50 || out.some(o => Math.hypot(o.x - x, o.y - y) < 26)) continue;
-    const roll = hsh(base + k * 53);
-    out.push({ x, y, r: 7, drop: roll < 0.5 ? 'coin' : roll < 0.62 ? 'heal' : null, n: 1 + Math.floor(hsh(base + k * 71) * 3), v: Math.floor(hsh(base + k * 97) * 3) });
+    const roll = hsh(base + k * 53), fire = hsh(base + k * 131) < 0.2;
+    out.push({ x, y, r: 7, fire, drop: fire ? null : roll < 0.5 ? 'coin' : roll < 0.62 ? 'heal' : null, n: 1 + Math.floor(hsh(base + k * 71) * 3), v: Math.floor(hsh(base + k * 97) * 3) });
     i++;
   }
   return out;
 }
+export const FIRE_JAR_R = 46;
 function breakJar(s, o) {
   o.dead = true; s.jars = (s.jars || 0) + 1;
-  fx(s, 'jar', { x: o.x, y: o.y }); snd(s, 'jar');
+  fx(s, 'jar', { x: o.x, y: o.y, fire: o.fire }); snd(s, 'jar');
+  if (o.fire) { // 火の壺: 爆ぜて、まわりの妖に傷と火（主人公には当たらない）。近くの壺もつられて割れる
+    s.fireJars = (s.fireJars || 0) + 1;
+    fx(s, 'blast', { x: o.x, y: o.y, el: 'fire', r: FIRE_JAR_R }); snd(s, 'boom'); s.shake = Math.max(s.shake, 8); s.hitstop = Math.max(s.hitstop, 4);
+    for (const e of s.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(e.x - o.x, e.y - o.y) < FIRE_JAR_R + e.r) { hit(s, e, 30 + s.area * 8, 'blast', 3.5); if (!e.dead) burn(e, 4); }
+    for (const q of s.props) if (!q.dead && Math.hypot(q.x - o.x, q.y - o.y) < FIRE_JAR_R) breakJar(s, q);
+  }
   if (o.drop === 'coin') for (let i = 0; i < o.n; i++) { const a = i / o.n * 6.28 + o.x; s.picks.push({ kind: 'coin', x: o.x, y: o.y, r: 4, t: 0, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6 }); }
   else if (o.drop === 'heal') s.picks.push({ kind: 'heal', small: true, x: o.x, y: o.y, r: 7, t: 0 });
 }
