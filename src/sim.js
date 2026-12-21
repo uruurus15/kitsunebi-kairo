@@ -44,6 +44,30 @@ const TRIAL_P = 0.3;
 function pickSpirit(s) { return pick(s, Object.keys(SPIRITS)); }
 
 // ---------------- 部屋 ----------------
+// 壺: 戦いの部屋に2〜4個。斬るか術の弾で割れて、ときどき銭や体力が出る
+function hsh(n) { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+function placeJars(s) {
+  const base = (s.seed * 31 + s.area * 7919 + s.roomNo * 104729 + (s.kills || 0) * 613) | 0, out = [];
+  const n = 2 + Math.floor(hsh(base) * 3);
+  for (let i = 0, k = 1; out.length < n && k < 80; k++) {
+    // 壁ぎわに寄せる（まん中は戦う場所）
+    const side = Math.floor(hsh(base + k * 17) * 4), u = hsh(base + k * 29);
+    const x = side === 0 ? RX0 + 16 : side === 1 ? RX1 - 16 : RX0 + 30 + u * (RX1 - RX0 - 60);
+    const y = side === 2 ? RY0 + 16 : side === 3 ? RY1 - 18 : RY0 + 30 + u * (RY1 - RY0 - 60);
+    if (blocked(s, x, y, 10) || Math.hypot(x - 240, y - 232) < 50 || out.some(o => Math.hypot(o.x - x, o.y - y) < 26)) continue;
+    const roll = hsh(base + k * 53);
+    out.push({ x, y, r: 7, drop: roll < 0.5 ? 'coin' : roll < 0.62 ? 'heal' : null, n: 1 + Math.floor(hsh(base + k * 71) * 3), v: Math.floor(hsh(base + k * 97) * 3) });
+    i++;
+  }
+  return out;
+}
+function breakJar(s, o) {
+  o.dead = true; s.jars = (s.jars || 0) + 1;
+  fx(s, 'jar', { x: o.x, y: o.y }); snd(s, 'jar');
+  if (o.drop === 'coin') for (let i = 0; i < o.n; i++) { const a = i / o.n * 6.28 + o.x; s.picks.push({ kind: 'coin', x: o.x, y: o.y, r: 4, t: 0, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6 }); }
+  else if (o.drop === 'heal') s.picks.push({ kind: 'heal', small: true, x: o.x, y: o.y, r: 7, t: 0 });
+}
+
 function enterRoom(s, door) {
   const A = AREAS[s.area];
   const lay = door.kind === 'combat' ? pick(s, LAYOUTS) : [];
@@ -53,6 +77,7 @@ function enterRoom(s, door) {
     waves: [], wave: 0, waveT: 0, cleared: false, doors: [], open: false, rewardTaken: false, t: 0, shop: [],
   };
   s.enemies = []; s.bullets = []; s.shots = []; s.zones = []; s.warns = []; s.picks = []; s.later = []; s.boss = null;
+  s.props = door.kind === 'combat' ? placeJars(s) : [];
   const p = s.p;
   p.x = 240; p.y = 232; p.dashT = 0; p.atkT = 0; p.spT = 0; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 30);
   if (door.kind === 'combat') {
@@ -365,6 +390,12 @@ function swingHits(s) {
     if (el === 'frost') frost(e, rk(b));
     if (el === 'thunder') chain(s, e, 1 + Math.floor(rk(b)), 6 * rk(b));
   }
+  for (const o of s.props || []) {
+    if (o.dead) continue;
+    const d = Math.hypot(o.x - p.x, o.y - p.y);
+    if (d - o.r > range || (d > o.r && Math.abs(angDiff(p.atkAng, Math.atan2(o.y - p.y, o.x - p.x))) > half + o.r / d)) continue;
+    breakJar(s, o);
+  }
   // 弾を斬る（術の弾ではなく敵の弾）
   for (const q of s.bullets) if (q.cut !== false && Math.hypot(q.x - p.x, q.y - p.y) < range && Math.abs(angDiff(p.atkAng, Math.atan2(q.y - p.y, q.x - p.x))) < half) { q.dead = true; fx(s, 'pop', { x: q.x, y: q.y }); }
 }
@@ -615,6 +646,7 @@ function updateShots(s) {
       if (q.el === 'moon') { if (!q.hitSet) q.hitSet = new Set(); if (q.hitSet.has(e)) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { q.hitSet.add(e); hit(s, e, q.dmg, 'cast', 2.5); q.target = e; fx(s, 'castPop', { x: e.x, y: e.y, el: 'moon' }); } continue; }
       if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r) { hit(s, e, q.dmg, 'cast', 2.5); end = true; q.target = e; break; }
     }
+    if (!end) for (const o of s.props || []) if (!o.dead && Math.hypot(q.x - o.x, q.y - o.y) < q.r + o.r) { breakJar(s, o); if (!q.blade && q.el !== 'moon') { end = true; break; } }
     if (end) { q.dead = true; if (q.blade) fx(s, 'castPop', { x: q.x, y: q.y, el: 'wind' }); else castBurst(s, q); }
   }
   s.shots = s.shots.filter(q => !q.dead);

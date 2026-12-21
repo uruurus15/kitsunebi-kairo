@@ -76,6 +76,11 @@ export function createRenderer(canvas) {
       case 'after': P({ x: e.x, y: e.y, life: 12, kind: 'ghost', face: p.face }); break;
       case 'hit': burst(e.x, e.y, 5, '#fff', 2.2, 12, 2); P({ x: e.x, y: e.y, ring: true, life: 8, size: 3, color: '#fff' }); break;
       case 'split': burst(e.x, e.y, 16, '#b89aff', 2.4, 24, 2, true); P({ x: e.x, y: e.y, life: 16, ring: true, size: 5, color: '#d8c8ff', add: true }); break;
+      case 'jar': {
+        for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + Math.random() * 0.5; P({ x: e.x, y: e.y - 3, vx: Math.cos(a) * (1 + Math.random() * 1.4), vy: Math.sin(a) * (1 + Math.random()) - 1.4, g: 0.12, life: 26, color: i % 3 ? '#a8603a' : '#e0b088', size: 2 }); }
+        burst(e.x, e.y - 3, 5, 'rgba(220,200,170,0.6)', 0.8, 16, -0.02, 2);
+        break;
+      }
       case 'die': burst(e.x, e.y, 14, ENEMY_COL[e.id] || '#fff', 2, 26, 2); burst(e.x, e.y, 6, '#ffe0a0', 1.4, 18, 2, true); P({ x: e.x, y: e.y, life: 12, ring: true, size: 4, color: '#fff2c8', add: true }); break;
       case 'eliteDie': burst(e.x, e.y, 40, '#ffd860', 3.2, 40, 2, true); burst(e.x, e.y, 16, '#ffffff', 2, 24, 2, true); P({ x: e.x, y: e.y, life: 26, ring: true, size: 8, color: '#ffe080', add: true }); P({ x: e.x, y: e.y, life: 36, ring: true, size: 4, color: '#fff6d0', add: true }); break;
       case 'kuji': burst(e.x, e.y - 8, e.res === '大吉' ? 26 : 12, e.res === '大吉' ? '#ffd040' : e.res === '凶' ? '#7a6a8a' : '#f0e0c0', e.res === '大吉' ? 2.6 : 1.6, 24, 2, e.res === '大吉'); if (e.res === '大吉') s.shake = Math.max(s.shake || 0, 6); break;
@@ -138,6 +143,7 @@ export function createRenderer(canvas) {
     for (const o of s.room.obs) list.push({ y: o.y + o.h, f: () => drawObs(o, s) });
     for (const it of s.room.shop) list.push({ y: it.y + 6, f: () => drawShopItem(it, s) });
     for (const k of s.picks) list.push({ y: k.y, f: () => drawPick(k, s) });
+    for (const o of s.props || []) if (!o.dead) list.push({ y: o.y, f: () => drawJar(o) });
     for (const e of s.enemies) list.push({ y: e.y, f: () => drawEnemy(e, s) });
     list.push({ y: s.p.y, f: () => drawPlayer(s) });
     list.sort((a, b) => a.y - b.y);
@@ -348,6 +354,15 @@ export function createRenderer(canvas) {
   }
 
   // ---------- 敵 ----------
+  function drawJar(o) {
+    const x = Math.round(o.x), y = Math.round(o.y), C = [['#8a4a2a', '#b86a3a', '#e0a070'], ['#3a4a6a', '#5a6a9a', '#a0b0d8'], ['#5a5a3a', '#7a7a4a', '#c0c088']][o.v];
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 5, 7, 2.5, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = C[0]; ctx.beginPath(); ctx.ellipse(x, y, 6.5, 6, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = C[1]; ctx.beginPath(); ctx.ellipse(x - 0.5, y - 0.5, 5.5, 5, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = C[0]; ctx.fillRect(x - 3, y - 8, 6, 3); ctx.fillStyle = C[1]; ctx.fillRect(x - 4, y - 9, 8, 2); // 口
+    ctx.fillStyle = C[2]; ctx.fillRect(x - 3, y - 3, 2, 3); // 照り
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - 5, y + 1, 10, 1); // 帯
+  }
   function drawEnemy(e, s) {
     const X = Math.round(e.x), Y = Math.round(e.y);
     if (e.spawnT > 0) {

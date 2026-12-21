@@ -67,6 +67,7 @@ const MAKE = {
   buy: () => norm(mix(ring(mk(0.5), 1318, METAL, 0.4, 0, 0.12), ring(mk(0.5), 1760, METAL, 0.3, 0.07, 0.12), ring(mk(0.5), 2093, METAL, 0.3, 0.14, 0.16)), 0.3),
   no: () => norm(ring(mk(0.15), 300, WOOD, 1, 0, 0.05), 0.3),
   coin: () => norm(mix(ring(mk(0.25), 2637, METAL, 0.6, 0, 0.06), ring(mk(0.25), 3520, METAL, 0.4, 0.04, 0.06)), 0.14),
+  jar: () => norm(mix(env(bp(noise(mk(0.2), 13), 2800, 0.9), 0.001, 0.07), ring(mk(0.3), 1480, GLASS, 0.35, 0, 0.05), ring(mk(0.3), 2210, GLASS, 0.25, 0.02, 0.04)), 0.3), // 壺が割れる
   heal: () => norm(mix(ring(mk(0.6), 880, BELL, 0.6, 0, 0.3), ring(mk(0.6), 1320, BELL, 0.4, 0.05, 0.3)), 0.32),
   bell: () => norm(mix(ring(mk(1.0), 1568, BELL, 0.6, 0, 0.35), ring(mk(1.0), 1568 * 1.5, BELL, 0.3, 0.12, 0.35)), 0.32),
   rush: () => norm(env(bp(noise(mk(0.35), 21), 700, 0.6), 0.03, 0.3, 2), 0.36),
