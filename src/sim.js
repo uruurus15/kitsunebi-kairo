@@ -75,6 +75,39 @@ function placeToro(s) {
     s.props.push({ x, y, r: 8, toro: true, lit: false, t: 0 }); got++;
   }
 }
+// 針の床: 3部屋目から戦いの部屋に1〜2枚（場所と位相は hsh）。SPK_P フレームのうち SPK_WARN からきらめき、SPK_UP から針が立つ。
+// 立っているあいだ、上にいる主人公に傷（ダッシュ中は平気）、浮かない妖にも大きな傷（針が立つ1回につき1度、ボスは別）
+export const SPK_P = 200, SPK_WARN = 110, SPK_UP = 150, SPK_H = 15;
+export const spkDmg = s => 6 + s.area * 2, spkEDmg = s => 26 + s.area * 9;
+const SPK_FLOAT = { wisp: 1, wari: 1, lantern: 1, kagebun: 1 };
+function placeSpikes(s) {
+  const base = (s.seed * 23 + s.area * 7307 + s.roomNo * 81233 + (s.kills || 0) * 211) | 0, out = [];
+  const n = 1 + (hsh(base) < 0.5 ? 1 : 0);
+  const spots = [[110, 95], [370, 95], [110, 205], [370, 205], [240, 120], [175, 160], [305, 160], [240, 80]];
+  for (let k = 0; out.length < n && k < 24; k++) {
+    const [x, y] = spots[Math.floor(hsh(base + k * 41) * spots.length)];
+    if (blocked(s, x, y, SPK_H + 2) || blocked(s, x - SPK_H, y - SPK_H, 2) || blocked(s, x + SPK_H, y + SPK_H, 2) || blocked(s, x - SPK_H, y + SPK_H, 2) || blocked(s, x + SPK_H, y - SPK_H, 2)) continue;
+    if (out.some(o => Math.hypot(o.x - x, o.y - y) < 60) || s.props.some(o => Math.abs(o.x - x) < SPK_H + 10 && Math.abs(o.y - y) < SPK_H + 10) || Math.hypot(x - 240, y - 232) < 70) continue;
+    out.push({ x, y, ph: Math.floor(hsh(base + k * 59) * SPK_P), id: 0 });
+  }
+  return out;
+}
+export const spkPhase = (s, o) => (s.room.t + o.ph) % SPK_P;
+const onSpk = (o, x, y, r) => Math.abs(x - o.x) < SPK_H + r * 0.4 && Math.abs(y - o.y) < SPK_H + r * 0.4;
+function spikeStep(s) {
+  const p = s.p;
+  for (const o of s.spikes) {
+    const ph = spkPhase(s, o);
+    if (ph === SPK_UP) { o.id++; fx(s, 'spikeUp', { x: o.x, y: o.y }); if (Math.hypot(p.x - o.x, p.y - o.y) < 220) snd(s, 'spike'); }
+    if (ph < SPK_UP) continue;
+    if (onSpk(o, p.x, p.y, 4) && hurtPlayer(s, spkDmg(s), o.x, o.y)) s.spkHurt = (s.spkHurt || 0) + 1;
+    for (const e of s.enemies) {
+      if (e.dead || e.isBoss || e.spawnT > 0 || SPK_FLOAT[e.id] || e.spk === o.id + o.x * 1000 || !onSpk(o, e.x, e.y, e.r)) continue;
+      e.spk = o.id + o.x * 1000; s.spkHits = (s.spkHits || 0) + 1; fx(s, 'spikeHit', { x: e.x, y: e.y });
+      hit(s, e, spkEDmg(s), 'spike', 0);
+    }
+  }
+}
 function lightToro(s, o) {
   if (o.lit) return;
   o.lit = true; o.t = TORO_CD - 20; s.toros = (s.toros || 0) + 1;
@@ -117,6 +150,7 @@ function enterRoom(s, door) {
   s.enemies = []; s.bullets = []; s.shots = []; s.zones = []; s.warns = []; s.picks = []; s.later = []; s.boss = null;
   s.props = door.kind === 'combat' ? placeJars(s) : [];
   if (door.kind === 'combat' && s.roomNo >= 1) placeToro(s);
+  s.spikes = door.kind === 'combat' && s.roomNo >= 2 ? placeSpikes(s) : [];
   const p = s.p;
   p.x = 240; p.y = 232; p.dashT = 0; p.atkT = 0; p.spT = 0; p.kx = p.ky = 0; p.inv = Math.max(p.inv, 30);
   if (door.kind === 'combat') {
@@ -248,7 +282,7 @@ export function step(s, input, aim) {
   updatePlayer(s, input, P, aim);
   // 波
   if (r.kind === 'combat' && !r.cleared) {
-    toroStep(s);
+    toroStep(s); if (s.spikes && s.spikes.length) spikeStep(s);
     r.waveT++;
     const alive = s.enemies.filter(e => !e.dead).length;
     if (r.wave < r.waves.length && (r.wave === 0 && r.t > 30 || alive <= (r.horde ? 3 : 1) || r.waveT > 60 * (r.horde ? 14 : 22))) {

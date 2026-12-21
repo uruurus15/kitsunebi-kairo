@@ -71,7 +71,12 @@ export function createRenderer(canvas) {
   // ---------- 粒 ----------
   function P(o) { parts.push(Object.assign({ vx: 0, vy: 0, life: 24, t: 0, size: 2, color: '#fff', add: false, drag: 0.92 }, o)); }
   function burst(x, y, n, color, sp = 2, life = 22, size = 2, add = false) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = sp * (0.3 + Math.random()); P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life * (0.6 + Math.random() * 0.6), color, size, add }); } }
+  function onFxSpike(e) {
+    if (e.t === 'spikeUp') { for (let i = 0; i < 6; i++) P({ x: e.x + (Math.random() - 0.5) * 28, y: e.y + (Math.random() - 0.5) * 28, vx: (Math.random() - 0.5) * 0.6, vy: -0.6 - Math.random() * 0.6, life: 16, color: 'rgba(200,190,180,0.7)', size: 1.5 }); }
+    else if (e.t === 'spikeHit') { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 0.8, life: 20, color: i % 2 ? '#e8e8f0' : '#ff7060', size: 2 }); } }
+  }
   function onFx(s, e) {
+    if (e.t === 'spikeUp' || e.t === 'spikeHit') { onFxSpike(e); return; }
     const p = s.p;
     switch (e.t) {
       case 'after': P({ x: e.x, y: e.y, life: 12, kind: 'ghost', face: p.face }); break;
@@ -146,6 +151,7 @@ export function createRenderer(canvas) {
     drawDoors(s);
     for (const z of s.zones) drawZone(z);
     for (const w of s.warns) drawWarn(w);
+    for (const o of s.spikes || []) drawSpikes(o, s);
     // 影
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     for (const e of s.enemies) if (!e.dead && e.spawnT <= 0) { ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.8, e.r, e.r * 0.4, 0, 0, 6.28); ctx.fill(); }
@@ -380,6 +386,21 @@ export function createRenderer(canvas) {
   }
 
   // ---------- 敵 ----------
+  // 針の床: 鉄の板に穴。きらめき → 針が立つ（立つ瞬間は少し高く）
+  function drawSpikes(o, s) {
+    const H = 15, x0 = Math.round(o.x - H), y0 = Math.round(o.y - H), ph = (s.room.t + o.ph) % 200;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0 - 1, y0 - 1, H * 2 + 2, H * 2 + 2);
+    ctx.fillStyle = '#4a4650'; ctx.fillRect(x0, y0, H * 2, H * 2);
+    ctx.fillStyle = '#5a5662'; ctx.fillRect(x0, y0, H * 2, 1); ctx.fillRect(x0, y0, 1, H * 2);
+    const warn = ph >= 110 && ph < 150, up = ph >= 150, k = up ? Math.min(1, (ph - 150) / 4) : 0, rise = up && ph < 158 ? 1 : 0;
+    if (warn) { ctx.fillStyle = `rgba(255,120,90,${0.12 + 0.12 * Math.sin(ph * 0.5)})`; ctx.fillRect(x0, y0, H * 2, H * 2); }
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      const hx = x0 + 4 + c * 7.3, hy = y0 + 5 + r * 7.3;
+      ctx.fillStyle = '#26232a'; ctx.fillRect(Math.round(hx) - 1, Math.round(hy), 3, 2);
+      if (warn && ((r * 4 + c + (ph >> 2)) % 5 === 0)) { ctx.fillStyle = '#fff4e0'; ctx.fillRect(Math.round(hx), Math.round(hy) - 1, 1, 1); }
+      if (up) { const h = Math.round((6 + rise * 2) * k); ctx.fillStyle = '#c8ccd8'; ctx.beginPath(); ctx.moveTo(hx - 1.5, hy + 1); ctx.lineTo(hx + 0.5, hy + 1 - h); ctx.lineTo(hx + 2.5, hy + 1); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(hx), Math.round(hy + 1 - h), 1, 1); }
+    }
+  }
   function drawJar(o) {
     if (o.toro) { // 石灯籠: 火が入ると窓がともり、まわりがほのかに明るい
       const x = Math.round(o.x), y = Math.round(o.y), fl = Math.sin(frame * 0.25 + o.x) * 0.5 + 0.5;

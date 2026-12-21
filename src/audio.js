@@ -45,6 +45,7 @@ const GLASS = [[1, 1, 1], [2.1, 0.6, 0.6], [3.6, 0.4, 0.4], [5.3, 0.2, 0.3]];
 
 const MAKE = {
   elite: () => norm(mix(ring(mk(1.4), 880, BELL, 0.5, 0, 0.45), ring(mk(1.4), 1320, BELL, 0.45, 0.06, 0.45), ring(mk(1.4), 1760, BELL, 0.4, 0.12, 0.5), env(hp(noise(mk(0.4), 77), 3000), 0.002, 0.3)), 0.3),
+  spike: () => norm(mix(env(bp(noise(mk(0.14), 93), 4200, 0.9), 0.001, 0.07, 2), env(bp(noise(mk(0.14), 94), 1500, 0.6), 0.001, 0.05, 2)), 0.22), // 針がせり上がる: 短い金属のこすれ
   slash: () => norm(env(bp(noise(mk(0.16), 6), 2600, 0.7), 0.012, 0.13, 2), 0.4),
   slash3: () => norm(mix(env(bp(noise(mk(0.22), 40), 2000, 0.6), 0.015, 0.18, 2), env(bp(noise(mk(0.22), 41), 3600, 0.9), 0.02, 0.12, 2)), 0.46),
   spin: () => { const d = bp(noise(mk(0.3), 42), 1400, 0.5); for (let i = 0; i < d.length; i++) d[i] *= Math.sin(Math.PI * i / d.length) * (0.7 + 0.3 * Math.sin(i / SR * 2 * Math.PI * 28)); return norm(d, 0.42); },
