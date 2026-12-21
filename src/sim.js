@@ -567,6 +567,7 @@ function hit(s, e, base, src, kb) {
   if (e.hp <= 0) killEnemy(s, e);
 }
 
+export const WHEEL_EVERY = 210, WHEEL_REV = 40, WHEEL_RUSH = 3.0;
 export const NECK_L = 130, NECK_T = 40, NECK_K = 1.5;
 export const CHAIN_F = 150;
 function killEnemy(s, e) {
@@ -904,6 +905,31 @@ function updateEnemy(s, e) {
         }
       } else if (e.state === 'aim') { if (e.t > 40) { e.state = 'rest'; e.t = 0; } }
       else if (e.state === 'rest') { if (e.t > 55) { e.state = 'idle'; e.t = rint(s, 0, 40); } }
+      break;
+    }
+    case 'wheel': { // 輪入道: 斜めに転がって壁ではね返る。ときどき止まって唸り（WHEEL_REV）、主人公めがけて突っ込む
+      if (e.wa == null) e.wa = Math.PI / 4 + (e.uid % 4) * Math.PI / 2;
+      const roll = (ang, sp) => {
+        const ox = e.x, oy = e.y; let hit = false;
+        e.x += Math.cos(ang) * sp; if (collideRoom(s, e)) { e.x = ox; e.y = oy; hit = 'x'; }
+        const oy2 = e.y, ox2 = e.x; e.y += Math.sin(ang) * sp; if (collideRoom(s, e)) { e.x = ox2; e.y = oy2; hit = hit ? 'xy' : 'y'; }
+        return hit;
+      };
+      e.rot = (e.rot || 0) + (e.state === 'rev' ? 0.5 : e.state === 'rush' ? 0.45 : 0.18) * (Math.cos(e.state === 'rush' ? e.ang : e.wa) >= 0 ? 1 : -1);
+      if (e.state === 'idle') {
+        const h = roll(e.wa, e.spd * slow);
+        if (h === 'x' || h === 'xy') e.wa = Math.PI - e.wa; if (h === 'y' || h === 'xy') e.wa = -e.wa;
+        if (e.t > WHEEL_EVERY && d < 230) { e.state = 'rev'; e.t = 0; snd(s, 'fuse'); }
+      } else if (e.state === 'rev') {
+        if (e.t < WHEEL_REV - 12) e.ang = a;
+        if (e.t % 4 === 0) fx(s, 'wheelRev', { x: e.x, y: e.y });
+        if (e.t >= WHEEL_REV) { e.state = 'rush'; e.t = 0; snd(s, 'rush'); }
+      } else if (e.state === 'rush') {
+        const h = roll(e.ang, WHEEL_RUSH * slow);
+        if (e.t % 2 === 0) fx(s, 'wheelTrail', { x: e.x, y: e.y });
+        if (h || e.t > 55) { if (h) { fx(s, 'pop', { x: e.x, y: e.y }); s.shake = Math.max(s.shake, 3); } e.wa = e.ang + Math.PI + (e.uid % 2 ? 0.5 : -0.5); e.state = 'idle'; e.t = 0; }
+      }
+      if (d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
       break;
     }
     case 'neck': { // ろくろ首: 間合いをとり、線の予兆のあと首を伸ばして噛みつく。首が伸びきっているあいだは傷が NECK_K 倍

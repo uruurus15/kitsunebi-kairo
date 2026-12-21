@@ -76,6 +76,8 @@ export function createRenderer(canvas) {
     else if (e.t === 'spikeHit') { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 0.8, life: 20, color: i % 2 ? '#e8e8f0' : '#ff7060', size: 2 }); } }
   }
   function onFx(s, e) {
+    if (e.t === 'wheelRev') { P({ x: e.x + (Math.random() - 0.5) * 12, y: e.y + 7, vx: (Math.random() - 0.5) * 1.2, vy: -0.4, life: 14, color: 'rgba(200,180,150,0.7)', size: 2 }); return; }
+    if (e.t === 'wheelTrail') { P({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + (Math.random() - 0.5) * 6, vy: -0.5, life: 18, color: Math.random() < 0.5 ? '#ff9a40' : '#ffd070', size: 2, add: true }); return; }
     if (e.t === 'spikeUp' || e.t === 'spikeHit') { onFxSpike(e); return; }
     const p = s.p;
     switch (e.t) {
@@ -525,6 +527,20 @@ export function createRenderer(canvas) {
         const sa = (aim ? e.ang : face) + (right ? -0.9 : 0.9);
         ctx.strokeStyle = aim ? '#ffffff' : '#c8d0d8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X + Math.cos(sa) * 6, Y + Math.sin(sa) * 6 + bob, 5, sa - 1.2, sa + 1.2); ctx.stroke();
         if (aim && frame % 3 === 0) P({ x: X + (Math.random() - 0.5) * 10, y: Y + 4, vx: (Math.random() - 0.5) * 0.6, vy: -0.3, life: 16, color: '#c8f0e0', size: 1 });
+        break;
+      }
+      case 'wanyudo': { // 輪入道: 炎をまとった牛車の輪。真ん中に怒った顔。唸ると炎が大きくなる
+        const rev = e.state === 'rev', rush = e.state === 'rush', R = 8, ro = e.rot || 0;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const fl = rev ? 1.6 : rush ? 1.3 : 1;
+        for (let i = 0; i < 8; i++) { const q = ro * 0.5 + i * 0.785, rr = R + 2 + Math.sin(frame * 0.4 + i) * 1.5 * fl; ctx.fillStyle = i % 2 ? 'rgba(255,140,40,0.55)' : 'rgba(255,210,90,0.5)'; ctx.beginPath(); ctx.arc(X + Math.cos(q) * rr, Y + Math.sin(q) * rr - 1, 2.2 * fl, 0, 6.28); ctx.fill(); }
+        ctx.restore();
+        ctx.strokeStyle = C('#5a3a22'); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(X, Y, R - 1, 0, 6.28); ctx.stroke();
+        ctx.strokeStyle = C('#8a5a32'); ctx.lineWidth = 1; for (let i = 0; i < 6; i++) { const q = ro + i * 1.047; ctx.beginPath(); ctx.moveTo(X + Math.cos(q) * 3.5, Y + Math.sin(q) * 3.5); ctx.lineTo(X + Math.cos(q) * (R - 1), Y + Math.sin(q) * (R - 1)); ctx.stroke(); }
+        ctx.fillStyle = C('#e8c8a0'); ctx.beginPath(); ctx.arc(X, Y, 3.8, 0, 6.28); ctx.fill();
+        ctx.fillStyle = rev || rush ? '#ff3020' : '#3a1a10'; ctx.fillRect(X - 2, Y - 1, 1, 1); ctx.fillRect(X + 1, Y - 1, 1, 1);
+        ctx.fillStyle = '#3a1a10'; ctx.fillRect(X - 1, Y + 1, 3, 1); ctx.fillRect(X - 3, Y - 3, 2, 1); ctx.fillRect(X + 2, Y - 3, 2, 1);
+        if (rev) { const k = e.t / 40; ctx.strokeStyle = `rgba(255,90,60,${0.3 + 0.5 * k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(e.ang) * (20 + 50 * k), Y + Math.sin(e.ang) * (20 + 50 * k)); ctx.stroke(); }
         break;
       }
       case 'rokuro': { // 着物の体。首を伸ばしているあいだは首と頭が線の先へ
