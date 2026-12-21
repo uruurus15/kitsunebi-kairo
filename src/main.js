@@ -247,6 +247,7 @@ function handleFx(e) {
   if (e.t === 'snd') { audio.play(e.n, e.v); return; }
   if (e.t === 'toast') { toast(e.text); return; }
   if (e.t === 'bossdie') slowT = 1.25;
+  if (e.t === 'roomFin') slowT = Math.max(slowT, 0.5);
   R.onFx(s, e);
 }
 

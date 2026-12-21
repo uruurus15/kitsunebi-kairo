@@ -21,6 +21,7 @@ export function createRenderer(canvas) {
   let floor = null, floorFor = null;
   const parts = [];
   let mikiriF = 0; // 見切りの字
+  let rfT = 0, rfX = 0, rfY = 0, rfBig = false; // 部屋の最後の一体を倒したときの朱印
   let finT = 0, finX = 0, finY = 0; // ボスを倒したときの「討ち取った」と白い光
   let frame = 0;
   let th = TH.bamboo;
@@ -96,6 +97,7 @@ export function createRenderer(canvas) {
       case 'toroLit': burst(e.x, e.y - 10, 14, '#ffc060', 1.8, 24, 2, true); P({ x: e.x, y: e.y - 10, ring: true, life: 18, size: 6, color: '#ffd080', grow: 1.6 }); break;
       case 'toroBolt': P({ kind: 'line', x: e.x1, y: e.y1, x2: e.x2, y2: e.y2, life: 12, color: '#ffb050' }); P({ kind: 'line', x: e.x1, y: e.y1 + 1, x2: e.x2, y2: e.y2 + 1, life: 8, color: '#fff0c0' }); burst(e.x2, e.y2, 8, '#ffa040', 1.8, 16, 2, true); break;
       case 'tsuzura': burst(e.x, e.y, 18, '#c89a50', 2.4, 26, 2); burst(e.x, e.y, 8, '#fff0c0', 1.6, 20, 2, true); break;
+      case 'roomFin': rfT = 1; rfX = e.x; rfY = e.y; rfBig = e.horde || e.trial; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, life: 34, size: 2, color: i % 2 ? '#ffd0a0' : '#ffffff', add: true, drag: 0.92 }); } break;
       case 'bossdie': finT = 1; finX = e.x; finY = e.y; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, life: 70, size: 2, color: '#ffe0a0', add: true, drag: 0.99 }); } for (let i = 0; i < 4; i++) burst(e.x, e.y, 20, i % 2 ? '#ffe0a0' : '#fff', 3.5, 50, 3, true); P({ x: e.x, y: e.y, ring: true, life: 40, size: 10, color: '#fff' }); break;
       case 'chain': burst(e.x, e.y, 14, '#ffd040', 2.4, 30, 2, true); P({ x: e.x, y: e.y, ring: true, life: 24, size: 6, color: '#ffe070' }); s.nums.push({ x: e.x, y: e.y - 16, v: `${e.n}連討 銭+${e.g}`, t: 0, c: '#ffd040' }); break;
       case 'hurt': burst(e.x, e.y, 10, '#ff6070', 2.2, 20); break;
@@ -129,6 +131,7 @@ export function createRenderer(canvas) {
   function tick(s) {
     frame++;
     if (finT > 0 && ++finT > 150) finT = 0;
+    if (rfT > 0 && ++rfT > 70) rfT = 0;
     if (mikiriF > 0) mikiriF--;
     for (const q of parts) { q.t++; q.x += q.vx; q.y += q.vy; q.vx *= q.drag; q.vy *= q.drag; }
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t >= parts[i].life) parts.splice(i, 1);
@@ -187,6 +190,23 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = a; ctx.font = 'bold 11px serif'; ctx.textAlign = 'center';
       ctx.fillStyle = '#0a1830'; ctx.fillText('見切り', s.p.x + 1, s.p.y - 22 - up + 1); ctx.fillStyle = '#dff4ff'; ctx.fillText('見切り', s.p.x, s.p.y - 22 - up);
       ctx.globalAlpha = 1;
+    }
+    if (rfT > 0) {
+      // 光の輪が2つ広がり、朱印「祓」がぽんと押される
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const [d, c] of [[0, '255,220,170'], [8, '255,255,255']]) { const k = (rfT - d) / 30; if (k > 0 && k < 1) { ctx.strokeStyle = `rgba(${c},${(1 - k) * 0.7})`; ctx.lineWidth = 3 * (1 - k) + 0.5; ctx.beginPath(); ctx.arc(rfX, rfY, 6 + k * (rfBig ? 90 : 60), 0, 6.28); ctx.stroke(); } }
+      ctx.restore();
+      if (rfT > 4) {
+        const t = rfT - 4, sc = t < 6 ? 1.8 - t / 6 * 0.8 : 1, a = t > 44 ? Math.max(0, 1 - (t - 44) / 20) : Math.min(1, t / 3);
+        const sx = Math.max(24, Math.min(456, rfX)), sy = Math.max(24, Math.min(246, rfY - 20));
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(sx, sy); ctx.rotate(-0.08); ctx.scale(sc, sc);
+        const W = rfBig ? 22 : 18;
+        ctx.fillStyle = 'rgba(40,0,0,0.35)'; ctx.fillRect(-W / 2 + 1.5, -W / 2 + 1.5, W, W);
+        ctx.fillStyle = '#c8282a'; ctx.fillRect(-W / 2, -W / 2, W, W);
+        ctx.strokeStyle = '#ffe8e0'; ctx.lineWidth = 1; ctx.strokeRect(-W / 2 + 2, -W / 2 + 2, W - 4, W - 4);
+        ctx.fillStyle = '#fff4ee'; ctx.font = `bold ${rfBig ? 15 : 12}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('祓', 0, 1);
+        ctx.textBaseline = 'alphabetic'; ctx.restore();
+      }
     }
     if (finT > 0) {
       // 白い光（はじめの数フレーム）と、倒した所からの光の筋、「討ち取った」

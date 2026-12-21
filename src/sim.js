@@ -333,6 +333,9 @@ function roomCleared(s) {
   if (s.duo.tsukimamori && !s.p.shield) { s.p.shield = true; fx(s, 'shield', { x: s.p.x, y: s.p.y }); }
   if (s.pas.moon && s.p.hp < s.p.maxHp) { const h = Math.round(8 * s.pas.moon); s.p.hp = Math.min(s.p.maxHp, s.p.hp + h); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+' + h, t: 0, c: '#b8ffc8' }); fx(s, 'moonUp', { x: s.p.x, y: s.p.y }); }
   if (r.kind === 'combat') {
+    // 部屋の最後の一体: 朱印「祓」と光の輪（main で少しのあいだゆっくり）
+    const at = s.lastKillAt && s.timeF - (s.lastKillF ?? -999) < 90 ? s.lastKillAt : { x: s.p.x, y: s.p.y };
+    fx(s, 'roomFin', { x: at.x, y: at.y, horde: !!r.horde, trial: !!r.trial });
     s.bells += 1;
     const spot = rewardSpot(s);
     if (r.reward) s.picks.push({ kind: r.reward, spirit: r.spirit, x: spot.x, y: spot.y, r: 9, t: 0, reward: true, trial: r.trial });
@@ -575,7 +578,7 @@ function killEnemy(s, e) {
   s.kills++;
   // 連討: CHAIN_F フレームのうちに続けて倒すと数がのびる。5の倍数ごとに銭（連討÷5×2）
   if (s.timeF - (s.lastKillF ?? -9999) <= CHAIN_F) s.chain = (s.chain || 0) + 1; else s.chain = 1;
-  s.lastKillF = s.timeF; s.bestChain = Math.max(s.bestChain || 0, s.chain);
+  s.lastKillF = s.timeF; s.lastKillAt = { x: e.x, y: e.y }; s.bestChain = Math.max(s.bestChain || 0, s.chain);
   if (s.chain >= 5 && s.chain % 5 === 0) { const g = s.chain / 5 * 2; s.gold += g; fx(s, 'chain', { n: s.chain, g, x: e.x, y: e.y }); snd(s, 'coin'); }
   if (s.duo.kagari && e.burn > 0 && s.p.hp < s.p.maxHp) { s.p.hp = Math.min(s.p.maxHp, s.p.hp + 2); s.nums.push({ x: s.p.x, y: s.p.y - 14, v: '+2', t: 0, c: '#b8ffc8' }); }
   fx(s, e.isBoss ? 'bossdie' : 'die', { x: e.x, y: e.y, id: e.id });
