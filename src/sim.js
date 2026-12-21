@@ -166,7 +166,7 @@ function spawnEnemy(s, id, at, delay = 50) {
 function spawnBoss(s) {
   const A = AREAS[s.area];
   let id = A.boss;
-  if (A.alt) { if (s.altBoss == null) s.altBoss = rnd(s) < 0.5; if (s.altBoss) id = A.alt; }
+  if (A.alt) { const alts = s.alts || (s.alts = {}); if (alts[s.area] == null) alts[s.area] = rnd(s) < 0.5; if (alts[s.area]) id = A.alt; }
   const d = BOSSES[id];
   const e = {
     uid: s.uid++, id, isBoss: true, x: 240, y: 100, r: d.r, hp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), maxHp: Math.round(d.hp * (s.vows.tough ? 1.35 : 1)), spd: 0, dmg: d.dmg, ai: id, t: 60, state: 'idle', spawnT: 60, flash: 0, kx: 0, ky: 0,
@@ -843,6 +843,11 @@ function updateEnemy(s, e) {
       else if (e.state === 'rest') { if (e.t > 50) { e.state = 'idle'; e.t = rint(s, 0, 30); } }
       break;
     }
+    case 'decoy': { // 影分身: 主にくっついて歩き、しばらくすると弾けて弾になる
+      moveToward(s, e, p.x, p.y, e.spd * slow);
+      if (e.t > DECOY_T) { e.dead = true; e.gone = true; for (let i = 0; i < 8; i++) bullet(s, e.x, e.y, i * Math.PI / 4 + 0.2, 1.3, { dmg: 8, r: 4 }); fx(s, 'pop', { x: e.x, y: e.y }); snd(s, 'shoot'); }
+      break;
+    }
     case 'summoner': {
       if (d < 130) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
       if (e.t > 210) {
@@ -859,7 +864,76 @@ function updateEnemy(s, e) {
 // 部屋の端までの長さ
 function rayLen(x, y, g) { const c = Math.cos(g), s = Math.sin(g); let L = 400; if (c > 1e-6) L = Math.min(L, (RX1 - x) / c); if (c < -1e-6) L = Math.min(L, (RX0 - x) / c); if (s > 1e-6) L = Math.min(L, (RY1 - y) / s); if (s < -1e-6) L = Math.min(L, (RY0 - y) / s); return Math.max(10, L); }
 // ---------------- ボス ----------------
+export const DECOY_T = 360;
 const BOSS_AI = {
+  kage(s, e, d, a, slow) { // 影法師: 消えて部屋の端から駆け抜ける・弾の輪（すき間あり）・影分身・怒ると足もとに影が落ちつづける
+    const p = s.p;
+    if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
+    if (e.hp < e.maxHp * 0.22 && e.phase === 2) { e.phase = 3; snd(s, 'roar'); s.shake = 16; fx(s, 'toast', { text: BOSSES[e.id].name + 'が怒り狂った！' }); fx(s, 'rage', { x: e.x, y: e.y }); }
+    const ph2 = e.phase >= 2, ph3 = e.phase === 3;
+    if (e.state !== 'fade' && e.alpha > 0.6 && d < e.r + p.r) hurtPlayer(s, e.dmg, e.x, e.y);
+    switch (e.state) {
+      case 'idle': {
+        e.alpha = Math.min(1, (e.alpha ?? 1) + 0.08);
+        const want = 90, side = e.uid % 2 ? 1 : -1;
+        moveToward(s, e, p.x - Math.cos(a + side * 0.7) * want, p.y - Math.sin(a + side * 0.7) * want, (ph2 ? 1.0 : 0.8) * slow);
+        if (e.t > (ph3 ? 24 : ph2 ? 32 : 44)) {
+          const r = rnd(s); e.t = 0;
+          const decoys = s.enemies.filter(o => !o.dead && o.id === 'kagebun').length;
+          if (ph3 && r < 0.25) { e.state = 'chase'; e.k = 0; }
+          else if (ph2 && decoys < 2 && r < 0.45) e.state = 'clone';
+          else if (r < 0.7) e.state = 'fade';
+          else { e.state = 'ring'; e.k = 0; }
+        }
+        break;
+      }
+      case 'fade': { // 消える → 部屋の反対の端に出て、線の予兆のあと駆け抜ける
+        e.alpha = Math.max(0, 1 - e.t / 18);
+        if (e.t === 20) {
+          const fromR = p.x < 240, ty = clamp(p.y + (rnd(s) - 0.5) * 30, RY0 + 20, RY1 - 20);
+          e.x = fromR ? RX1 - 24 : RX0 + 24; e.y = ty; e.alpha = 0.2;
+          const x2 = fromR ? RX0 + 24 : RX1 - 24, y2 = clamp(p.y, RY0 + 20, RY1 - 20);
+          e.tx = x2; e.ty = y2;
+          warn(s, { kind: 'line', x1: e.x, y1: e.y, x2, y2, w: 22, t: ph2 ? 24 : 30, dmg: e.dmg, snd: 'slash', owner: e.uid, then: () => { if (!e.dead) { fx(s, 'dash', { x1: e.x, y1: e.y, x2: e.tx, y2: e.ty }); e.x = e.tx; e.y = e.ty; s.shake = Math.max(s.shake, 6); } } });
+        }
+        if (e.t > 20) e.alpha = Math.min(1, e.alpha + 0.06);
+        if (e.t > (ph2 ? 52 : 60)) { if (ph2 && !e.again) { e.again = true; e.t = 0; } else { e.again = false; e.state = 'rest'; e.t = 0; } }
+        break;
+      }
+      case 'ring': { // 弾の輪。すき間がひとつあり、輪ごとに少しずつ回る
+        if (e.t % 28 === 1) {
+          const n = ph2 ? 22 : 18, gap = Math.floor(rnd(s) * n), off = e.k * 0.17;
+          for (let i = 0; i < n; i++) { if (i === gap || i === (gap + 1) % n || (ph3 ? false : i === (gap + 2) % n)) continue; bullet(s, e.x, e.y, i * Math.PI * 2 / n + off, 1.35, { dmg: 10, r: 4, kind: 'orb' }); }
+          snd(s, 'shoot'); e.k++;
+        }
+        if (e.k >= (ph3 ? 3 : 2) && e.t > 40) { e.state = 'rest'; e.t = 0; }
+        break;
+      }
+      case 'clone': { // 影分身を2つ。煙のなかで主と分身の場所が入れかわる
+        if (e.t === 1) {
+          const pts = [];
+          for (let i = 0; i < 2; i++) { const ang = a + Math.PI / 2 + i * Math.PI; pts.push({ x: clamp(e.x + Math.cos(ang) * 46, RX0 + 16, RX1 - 16), y: clamp(e.y + Math.sin(ang) * 46, RY0 + 16, RY1 - 16) }); }
+          const k = Math.floor(rnd(s) * 3);
+          const mine = { x: e.x, y: e.y }; const all = [mine, ...pts];
+          const me = all[k]; const rest = all.filter((q, i) => i !== k);
+          for (const q of all) fx(s, 'pop', { x: q.x, y: q.y });
+          e.x = me.x; e.y = me.y;
+          for (const q of rest) { const o = spawnEnemy(s, 'kagebun', q, 1); if (o) o.hp = o.maxHp = Math.round(34 * AREAS[s.area].hpMul); }
+          snd(s, 'wind');
+        }
+        if (e.t > 40) { e.state = 'idle'; e.t = 0; }
+        break;
+      }
+      case 'chase': // 怒り: 主人公の足もとに影が落ちつづける
+        if (e.t % 16 === 1) { warn(s, { kind: 'circle', x: p.x, y: p.y, r: 24, t: 30, dmg: 11 }); e.k++; }
+        if (e.k >= 6 && e.t > 40) { e.state = 'rest'; e.t = 0; }
+        break;
+      case 'rest':
+        e.alpha = Math.min(1, (e.alpha ?? 1) + 0.08);
+        if (e.t > (ph3 ? 14 : 26)) { e.state = 'idle'; e.t = 0; }
+        break;
+    }
+  },
   tengu(s, e, d, a, slow) {
     const p = s.p;
     if (e.hp < e.maxHp / 2 && e.phase === 1) { e.phase = 2; snd(s, 'roar'); }
@@ -1105,4 +1179,4 @@ const BOSS_AI = {
 export function summary(s) {
   return { area: s.area, roomNo: s.roomNo, rooms: s.roomsCleared, kills: s.kills, bestChain: s.bestChain || 0, time: s.timeF / 60, bells: s.bells, boons: s.boonLog.length, over: s.over };
 }
-export { AREAS, ROOMS_PER_AREA, spawnEnemy };
+export { AREAS, ROOMS_PER_AREA, spawnEnemy, spawnBoss };

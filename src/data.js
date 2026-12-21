@@ -10,6 +10,7 @@ export const ENEMIES = {
   kama:     { name: '鎌鼬', hp: 30, r: 6, speed: 1.05, dmg: 11, cost: 2, ai: 'dasher', gold: 2 },
   wari:     { name: '分かれ火', hp: 44, r: 8, speed: 0.6, dmg: 8, cost: 2.5, ai: 'chase', gold: 2, split: 'wisp' },
   rokuro:   { name: 'ろくろ首', hp: 50, r: 8, speed: 0.5, dmg: 10, cost: 2.5, ai: 'neck', gold: 3 },
+  kagebun:  { name: '影分身', hp: 34, r: 10, speed: 0.75, dmg: 9, cost: 0, ai: 'decoy', gold: 0 },
   summoner: { name: '呼び子', hp: 46, r: 7, speed: 0.55, dmg: 6, cost: 3, ai: 'summoner', gold: 3 },
 };
 
@@ -17,13 +18,14 @@ export const BOSSES = {
   tengu: { name: '大天狗', sub: '竹林の参道の主', hp: 520, r: 13, dmg: 10 },
   gama: { name: '大ガマ', sub: '竹林の沼の主', hp: 760, r: 15, dmg: 13 },
   gasha: { name: 'がしゃ髑髏', sub: '夜の墓所の主', hp: 1000, r: 22, dmg: 14, heavy: true },
+  kage: { name: '影法師', sub: '墓所の影に棲むもの', hp: 1150, r: 11, dmg: 14 },
   priest: { name: '宵闇の宮司', sub: '本殿の奥にいるもの', hp: 1350, r: 10, dmg: 12 },
   yoko: { name: '月下の妖狐', sub: '奥の院に棲むもの', hp: 2600, r: 12, dmg: 17 },
 };
 
 export const AREAS = [
   { name: '竹林の参道', theme: 'bamboo', enemies: ['wisp', 'boar', 'kasa', 'lantern', 'bomber'], boss: 'tengu', alt: 'gama', budget: [5, 7, 8, 10, 11], hpMul: 1, dmgMul: 1 },
-  { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner', 'kama', 'wari', 'rokuro'], boss: 'gasha', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
+  { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner', 'kama', 'wari', 'rokuro'], boss: 'gasha', alt: 'kage', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
   { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp', 'kama', 'wari', 'rokuro'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
   { name: '奥の院', theme: 'moon', deep: true, enemies: ['kama', 'samurai', 'bomber', 'summoner', 'kasa', 'boar', 'wisp', 'lantern', 'wari', 'rokuro'], boss: 'yoko', budget: [19, 21, 23, 25, 27], hpMul: 3.4, dmgMul: 2.4 },
 ];

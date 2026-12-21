@@ -502,6 +502,19 @@ export function createRenderer(canvas) {
         if (e.state === 'swoopAim') { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(X, Y - 4, 16 + Math.sin(frame * 0.6) * 2, 0, 6.28); ctx.stroke(); }
         break;
       }
+      case 'kage': case 'kagebun': { // 影法師（本物は手に小さな灯りを持つ）
+        const real = e.id === 'kage', sway = Math.sin(frame * 0.08 + e.uid) * 1.5, rage = real && e.phase === 3;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(X, Y + 11, 10, 3.5, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = C(rage ? '#2a1020' : '#141420'); ctx.beginPath(); ctx.moveTo(X - 9, Y + 11); ctx.quadraticCurveTo(X - 7 + sway, Y - 4, X, Y - 9); ctx.quadraticCurveTo(X + 7 + sway, Y - 4, X + 9, Y + 11); ctx.fill();
+        ctx.fillStyle = C('#2a2a3a'); ctx.beginPath(); ctx.moveTo(X - 12, Y - 8); ctx.lineTo(X, Y - 16); ctx.lineTo(X + 12, Y - 8); ctx.closePath(); ctx.fill(); // 笠
+        ctx.fillStyle = C('#3a3a4c'); ctx.fillRect(X - 12, Y - 9, 24, 1.5);
+        ctx.fillStyle = rage ? '#ff4040' : '#e8e0ff'; ctx.fillRect(X - 3 + (right ? 1 : 0), Y - 6, 2, 1); ctx.fillRect(X + 1 + (right ? 1 : 0), Y - 6, 2, 1);
+        if (real) { const lx = X + (right ? 10 : -10), ly = Y + 2 + sway * 0.5, fl = 0.7 + Math.sin(frame * 0.3) * 0.3;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,80,' + (0.25 * fl).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(lx, ly, 9, 0, 6.28); ctx.fill(); ctx.restore();
+          ctx.fillStyle = '#d8b070'; ctx.fillRect(lx - 2, ly - 3, 4, 5); ctx.fillStyle = '#ffd890'; ctx.fillRect(lx - 1, ly - 2, 2, 3); }
+        else if (frame % 6 === 0) P({ x: X + (Math.random() - 0.5) * 12, y: Y + 6, vx: 0, vy: -0.4, life: 20, color: '#303048', size: 2 });
+        break;
+      }
       case 'gama': { // 大ガマ
         const z = e.z || 0, Yz = Y - z;
         if (z > 1) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(X, Y + 10, 16 - z * 0.15, 5, 0, 0, 6.28); ctx.fill(); }
