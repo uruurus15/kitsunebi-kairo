@@ -50,6 +50,7 @@ const MAKE = {
   spin: () => { const d = bp(noise(mk(0.3), 42), 1400, 0.5); for (let i = 0; i < d.length; i++) d[i] *= Math.sin(Math.PI * i / d.length) * (0.7 + 0.3 * Math.sin(i / SR * 2 * Math.PI * 28)); return norm(d, 0.42); },
   hit: () => norm(mix(sine(mk(0.14), 120, 1, 0, 0.05), env(bp(noise(mk(0.05), 7), 2000, 0.6), 0.001, 0.035), sine(mk(0.14), 70, 0.6, 0, 0.07)), 0.55),
   bosshit: () => norm(mix(sine(mk(0.25), 70, 1, 0, 0.09), env(lp(noise(mk(0.12), 8), 1800), 0.001, 0.08), ring(mk(0.25), 420, METAL, 0.18, 0, 0.12)), 0.6),
+  mikiri: () => norm(mix(ring(mk(0.7), 2093, BELL, 0.6, 0, 0.25), ring(mk(0.7), 3136, GLASS, 0.35, 0.015, 0.18), env(hp(noise(mk(0.08), 81), 4000), 0.001, 0.04)), 0.3), // 見切り: 澄んだ鈴
   clang: () => norm(mix(ring(mk(0.4), 1150, METAL, 1, 0, 0.18), env(hp(noise(mk(0.04), 9), 3000), 0.001, 0.02)), 0.4),
   hurt: () => norm(mix(sine(mk(0.25), 90, 1, 0, 0.08), env(lp(noise(mk(0.2), 10), 1200), 0.002, 0.15), sine(mk(0.25), 133, 0.5, 0, 0.06)), 0.7),
   kill: () => norm(mix(env(lp(noise(mk(0.2), 11), 2500), 0.002, 0.14), sine(mk(0.2), 160, 0.7, 0, 0.05)), 0.45),

@@ -46,5 +46,6 @@ await import('./jar.mjs'); // 壺
 await import('./neck.mjs'); // ろくろ首
 await import('./kage.mjs'); // 影法師
 await import('./toro.mjs'); // 石灯籠
+await import('./mikiri.mjs'); // 見切り
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
 process.exit(ng || process.exitCode ? 1 : 0);

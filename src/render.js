@@ -20,6 +20,7 @@ export function createRenderer(canvas) {
   const lctx = light.getContext('2d');
   let floor = null, floorFor = null;
   const parts = [];
+  let mikiriF = 0; // 見切りの字
   let finT = 0, finX = 0, finY = 0; // ボスを倒したときの「討ち取った」と白い光
   let frame = 0;
   let th = TH.bamboo;
@@ -97,6 +98,12 @@ export function createRenderer(canvas) {
       case 'zapRing': P({ x: e.x, y: e.y, ring: true, life: 10, size: 20, color: '#ffe066', grow: 2 }); break;
       case 'gustClear': P({ x: e.x, y: e.y, ring: true, life: 14, size: 10, color: '#a8f0c8', grow: 3.4 }); for (let i = 0; i < 10; i++) { const a = i * 0.628; P({ x: e.x + Math.cos(a) * 20, y: e.y + Math.sin(a) * 20, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, life: 14, color: '#e8fff0', size: 2 }); } break;
       case 'nova': P({ x: e.x, y: e.y, ring: true, life: 14, size: 18, color: '#9fe8ff', grow: 2 }); burst(e.x, e.y, 14, '#dff8ff', 2.4, 18, 2, true); break;
+      case 'mikiri': {
+        P({ x: e.x, y: e.y, ring: true, life: 18, size: 6, color: '#e8f6ff', grow: 2.6 }); P({ x: e.x, y: e.y, ring: true, life: 24, size: 10, color: '#8fd8ff', grow: 1.6 });
+        for (let i = 0; i < 12; i++) { const a = i * 0.5236; P({ x: e.x + Math.cos(a) * 6, y: e.y + Math.sin(a) * 6, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 16, color: i % 2 ? '#ffffff' : '#9fe0ff', size: 2 }); }
+        mikiriF = 40; break;
+      }
+      case 'mikiriHit': for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 2, life: 14, color: '#bfeaff', size: 2 }); break;
       case 'shield': P({ x: e.x, y: e.y, ring: true, life: 14, size: 10, color: '#e8c890', grow: 1.5 }); break;
       case 'windCut': for (let i = 0; i < 6; i++) { const a = e.ang + Math.PI / 2 + (i - 2.5) * 0.25; P({ x: e.x, y: e.y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 12, color: i % 2 ? '#e8fff0' : '#a8f0c8', size: 1.5, add: true }); } P({ x: e.x, y: e.y, ring: true, life: 8, size: 6, color: '#d8ffe8', grow: 1.6 }); break;
       case 'castPop': burst(e.x, e.y, 8, e.el ? ELEM_COL[e.el] : '#ffb060', 2, 16, 2, true); break;
@@ -115,6 +122,7 @@ export function createRenderer(canvas) {
   function tick(s) {
     frame++;
     if (finT > 0 && ++finT > 150) finT = 0;
+    if (mikiriF > 0) mikiriF--;
     for (const q of parts) { q.t++; q.x += q.vx; q.y += q.vy; q.vx *= q.drag; q.vy *= q.drag; }
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t >= parts[i].life) parts.splice(i, 1);
     // 環境の粒
@@ -165,6 +173,13 @@ export function createRenderer(canvas) {
     ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
     for (const n of s.nums) { ctx.globalAlpha = 1 - n.t / 40; ctx.fillStyle = '#000'; ctx.fillText(n.v, n.x + 1, n.y - n.t * 0.4 + 1); ctx.fillStyle = n.c; ctx.fillText(n.v, n.x, n.y - n.t * 0.4); }
     ctx.globalAlpha = 1;
+    if (mikiriF > 0) {
+      if (mikiriF > 34) { ctx.fillStyle = 'rgba(160,215,255,' + ((mikiriF - 34) / 6 * 0.16).toFixed(3) + ')'; ctx.fillRect(0, 0, 480, 270); }
+      const a = Math.min(1, mikiriF / 12), up = (40 - mikiriF) * 0.35;
+      ctx.globalAlpha = a; ctx.font = 'bold 11px serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0a1830'; ctx.fillText('見切り', s.p.x + 1, s.p.y - 22 - up + 1); ctx.fillStyle = '#dff4ff'; ctx.fillText('見切り', s.p.x, s.p.y - 22 - up);
+      ctx.globalAlpha = 1;
+    }
     if (finT > 0) {
       // 白い光（はじめの数フレーム）と、倒した所からの光の筋、「討ち取った」
       if (finT < 14) { ctx.fillStyle = `rgba(255,250,235,${(1 - finT / 14) * 0.7})`; ctx.fillRect(0, 0, 480, 270); }
@@ -308,6 +323,13 @@ export function createRenderer(canvas) {
   }
   function drawPlayer(s) {
     const p = s.p;
+    if (p.mikiri > 0) { // 見切りのあいだ: 足もとに青白い光の輪と、のぼる光
+      const k = Math.min(1, p.mikiri / 40), X0 = Math.round(p.x), Y0 = Math.round(p.y);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(150,220,255,' + (0.55 * k).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X0, Y0 + 5, 11 + Math.sin(frame * 0.3), 4, 0, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = 'rgba(190,235,255,' + (0.7 * k).toFixed(3) + ')'; for (let i = 0; i < 3; i++) { const ph = (frame * 0.9 + i * 13) % 22; ctx.fillRect(X0 - 8 + i * 7, Y0 + 3 - ph, 1, 3); }
+      ctx.restore();
+    }
     if (p.inv > 0 && p.dashT === 0 && Math.floor(p.inv / 3) % 2 === 0 && p.hurtT === 0 && p.inv < 50) { /* 点滅 */ if (frame % 2) return; }
     const X = Math.round(p.x), Y = Math.round(p.y), f = p.face;
     const right = Math.cos(f) >= 0;

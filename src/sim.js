@@ -327,6 +327,7 @@ function atkSpeed(s) { return 1 + 0.12 * s.pas.thunder; }
 function updatePlayer(s, inp, P, aim) {
   const p = s.p;
   if (p.inv > 0) p.inv--;
+  if (p.mikiri > 0) p.mikiri--;
   if (p.hurtT > 0) p.hurtT--;
   if (p.spCd > 0) p.spCd--;
   const mx = ((inp & K.R) ? 1 : 0) - ((inp & K.L) ? 1 : 0), my = ((inp & K.D) ? 1 : 0) - ((inp & K.U) ? 1 : 0);
@@ -521,8 +522,10 @@ export function dmgMul(s, e) {
 
 function hit(s, e, base, src, kb) {
   if (e.dead) return;
-  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (e.ai === 'neck' && e.state === 'neck' ? NECK_K : 1) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
+  const mk = s.p.mikiri > 0 && (src === 'atk' || src === 'sp');
+  const d = Math.max(1, Math.round(base * (mk ? MIKIRI_K : 1) * dmgMul(s, e) * (e.ai === 'neck' && e.state === 'neck' ? NECK_K : 1) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
   e.hp -= d; e.flash = 6;
+  if (mk) { s.mikiriHits = (s.mikiriHits || 0) + 1; fx(s, 'mikiriHit', { x: e.x, y: e.y }); }
   s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
   if (src === 'wind') { if (s.duo.fubuki) frost(e, 1); if (s.duo.fuurai && e.hp > 0) chain(s, e, 1, 10); }
   if (kb && !e.heavy) { const a = angTo(s.p, e); e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
@@ -553,8 +556,15 @@ function killEnemy(s, e) {
   }
 }
 
-export function hurtPlayer(s, dmg, sx, sy) {
+// 見切り: ダッシュの最中に弾や予兆の攻撃をかわすと、MIKIRI_T フレームのあいだ斬りと大技の傷が MIKIRI_K 倍（ダッシュ1回につき1度）
+export const MIKIRI_T = 100, MIKIRI_K = 1.3;
+export function hurtPlayer(s, dmg, sx, sy, atk) {
   const p = s.p;
+  if (atk && p.dashT > 0 && !s.over && p.mikiriDash !== p.dashId) {
+    p.mikiriDash = p.dashId; p.mikiri = MIKIRI_T; s.mikiris = (s.mikiris || 0) + 1; s.hitstop = Math.max(s.hitstop, 5);
+    fx(s, 'mikiri', { x: p.x, y: p.y, sx, sy }); snd(s, 'mikiri');
+    return false;
+  }
   if (p.inv > 0 || p.dashT > 0 || s.over) return false;
   if (p.shield) { p.shield = false; p.inv = 30; fx(s, 'shield', { x: p.x, y: p.y }); snd(s, 'clang'); return false; }
   const red = Math.min(0.5, 0.12 * s.pas.frost);
@@ -710,7 +720,7 @@ function updateBullets(s) {
     if (q.acc) { q.vx *= q.acc; q.vy *= q.acc; }
     q.x += q.vx; q.y += q.vy;
     if (--q.life <= 0 || (q.wall !== false && blocked(s, q.x, q.y, 1))) { q.dead = true; continue; }
-    if (Math.hypot(q.x - p.x, q.y - p.y) < q.r + p.r - 2) { if (hurtPlayer(s, q.dmg, q.x, q.y) || !q.pierce) q.dead = !q.pierce; }
+    if (Math.hypot(q.x - p.x, q.y - p.y) < q.r + p.r - 2) { if (hurtPlayer(s, q.dmg, q.x, q.y, true) || !q.pierce) q.dead = !q.pierce; }
   }
   s.bullets = s.bullets.filter(q => !q.dead);
 }
@@ -739,7 +749,7 @@ function updateWarns(s) {
     else if (w.kind === 'rect') inside = circleRect(p.x, p.y, p.r - 1, w);
     else if (w.kind === 'line') { const d = segDist(p.x, p.y, w.x1, w.y1, w.x2, w.y2); inside = d < w.w / 2 + p.r - 1; }
     else if (w.kind === 'arc') { const d = Math.hypot(p.x - w.x, p.y - w.y); inside = d < w.r + p.r && Math.abs(angDiff(w.ang, Math.atan2(p.y - w.y, p.x - w.x))) < w.half; }
-    if (inside && w.dmg > 0) hurtPlayer(s, w.dmg, w.x ?? w.x1, w.y ?? w.y1);
+    if (inside && w.dmg > 0) hurtPlayer(s, w.dmg, w.x ?? w.x1, w.y ?? w.y1, true);
     fx(s, 'warnHit', { w });
     if (w.snd) snd(s, w.snd);
     if (w.then) w.then();
@@ -752,7 +762,7 @@ function segDist(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
 }
 function explode(s, x, y, r, dmg) {
-  if (Math.hypot(s.p.x - x, s.p.y - y) < r + s.p.r) hurtPlayer(s, dmg, x, y);
+  if (Math.hypot(s.p.x - x, s.p.y - y) < r + s.p.r) hurtPlayer(s, dmg, x, y, true);
   fx(s, 'blast', { x, y, el: 'bomb', r }); snd(s, 'boom'); s.shake = Math.max(s.shake, 8);
 }
 
