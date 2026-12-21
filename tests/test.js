@@ -43,5 +43,6 @@ for (const [label, meta] of Object.entries(METAS)) {
 }
 console.log(ng ? `\n${ng} NG` : '\nall OK');
 await import('./jar.mjs'); // 壺
+await import('./neck.mjs'); // ろくろ首
 await import('./render-smoke.mjs'); // 描画が止まらないか（偽の canvas）
 process.exit(ng || process.exitCode ? 1 : 0);

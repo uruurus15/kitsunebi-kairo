@@ -488,7 +488,7 @@ export function dmgMul(s, e) {
 
 function hit(s, e, base, src, kb) {
   if (e.dead) return;
-  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
+  const d = Math.max(1, Math.round(base * dmgMul(s, e) * (e.ai === 'neck' && e.state === 'neck' ? NECK_K : 1) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
   e.hp -= d; e.flash = 6;
   s.nums.push({ x: e.x + (rnd(s) - 0.5) * 8, y: e.y - e.r - 4, v: d, t: 0, c: src === 'burn' ? '#ff9a50' : src === 'zap' ? '#ffe066' : src === 'frost' ? '#9fe8ff' : '#fff' });
   if (src === 'wind') { if (s.duo.fubuki) frost(e, 1); if (s.duo.fuurai && e.hp > 0) chain(s, e, 1, 10); }
@@ -497,6 +497,7 @@ function hit(s, e, base, src, kb) {
   if (e.hp <= 0) killEnemy(s, e);
 }
 
+export const NECK_L = 130, NECK_T = 40, NECK_K = 1.5;
 export const CHAIN_F = 150;
 function killEnemy(s, e) {
   e.dead = true; e.gone = !e.isBoss;
@@ -828,6 +829,20 @@ function updateEnemy(s, e) {
       else if (e.state === 'rest') { if (e.t > 55) { e.state = 'idle'; e.t = rint(s, 0, 40); } }
       break;
     }
+    case 'neck': { // ろくろ首: 間合いをとり、線の予兆のあと首を伸ばして噛みつく。首が伸びきっているあいだは傷が NECK_K 倍
+      if (e.state === 'idle') {
+        if (d > 100) moveToward(s, e, p.x, p.y, e.spd * slow); else if (d < 60) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
+        if (e.t > 90 && d < 130 && sight(s, e, p)) {
+          e.state = 'aim'; e.t = 0; e.ang = a;
+          const L = Math.min(NECK_L, d + 30);
+          e.tx = clamp(e.x + Math.cos(a) * L, RX0 + 8, RX1 - 8); e.ty = clamp(e.y + Math.sin(a) * L, RY0 + 8, RY1 - 8);
+          warn(s, { kind: 'line', x1: e.x, y1: e.y - 4, x2: e.tx, y2: e.ty, w: 10, t: 36, dmg: e.dmg, snd: 'slash', owner: e.uid, then: () => { if (!e.dead) { e.state = 'neck'; e.t = 0; fx(s, 'neck', { x: e.tx, y: e.ty }); } } });
+        }
+      } else if (e.state === 'aim') { if (e.t > 60) { e.state = 'rest'; e.t = 0; } }
+      else if (e.state === 'neck') { if (e.t > NECK_T) { e.state = 'rest'; e.t = 0; } }
+      else if (e.state === 'rest') { if (e.t > 50) { e.state = 'idle'; e.t = rint(s, 0, 30); } }
+      break;
+    }
     case 'summoner': {
       if (d < 130) moveToward(s, e, e.x * 2 - p.x, e.y * 2 - p.y, e.spd * slow);
       if (e.t > 210) {
@@ -1090,4 +1105,4 @@ const BOSS_AI = {
 export function summary(s) {
   return { area: s.area, roomNo: s.roomNo, rooms: s.roomsCleared, kills: s.kills, bestChain: s.bestChain || 0, time: s.timeF / 60, bells: s.bells, boons: s.boonLog.length, over: s.over };
 }
-export { AREAS, ROOMS_PER_AREA };
+export { AREAS, ROOMS_PER_AREA, spawnEnemy };
