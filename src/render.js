@@ -77,6 +77,8 @@ export function createRenderer(canvas) {
     else if (e.t === 'spikeHit') { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28; P({ x: e.x, y: e.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 0.8, life: 20, color: i % 2 ? '#e8e8f0' : '#ff7060', size: 2 }); } }
   }
   function onFx(s, e) {
+    if (e.t === 'nuriBlock') { for (let i = 0; i < 5; i++) P({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - 6 + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 1.6, vy: -0.6 - Math.random(), life: 16, color: '#e8e4d8', size: 1 }); return; }
+    if (e.t === 'nuriSlam') { P({ x: e.x, y: e.y + 6, life: 18, ring: true, size: 10, color: 'rgba(220,210,190,0.8)' }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; P({ x: e.x + Math.cos(a) * 10, y: e.y + 6 + Math.sin(a) * 6, vx: Math.cos(a) * 1.4, vy: Math.sin(a) * 0.8 - 0.3, life: 24, color: 'rgba(200,190,170,0.8)', size: 2 }); } return; }
     if (e.t === 'wheelRev') { P({ x: e.x + (Math.random() - 0.5) * 12, y: e.y + 7, vx: (Math.random() - 0.5) * 1.2, vy: -0.4, life: 14, color: 'rgba(200,180,150,0.7)', size: 2 }); return; }
     if (e.t === 'wheelTrail') { P({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + (Math.random() - 0.5) * 6, vy: -0.5, life: 18, color: Math.random() < 0.5 ? '#ff9a40' : '#ffd070', size: 2, add: true }); return; }
     if (e.t === 'spikeUp' || e.t === 'spikeHit') { onFxSpike(e); return; }
@@ -547,6 +549,20 @@ export function createRenderer(canvas) {
         const sa = (aim ? e.ang : face) + (right ? -0.9 : 0.9);
         ctx.strokeStyle = aim ? '#ffffff' : '#c8d0d8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X + Math.cos(sa) * 6, Y + Math.sin(sa) * 6 + bob, 5, sa - 1.2, sa + 1.2); ctx.stroke();
         if (aim && frame % 3 === 0) P({ x: X + (Math.random() - 0.5) * 10, y: Y + 4, vx: (Math.random() - 0.5) * 0.6, vy: -0.3, life: 16, color: '#c8f0e0', size: 1 });
+        break;
+      }
+      case 'nuri': { // 塗壁: 灰色のしっくいの大きな壁に小さな目と短い足。体当たりの前はのけぞる
+        const lean = e.state === 'lean' ? Math.min(1, e.t / 30) : 0, back = lean * 3, wob = Math.sin(frame * 0.12 + e.uid) * 0.6;
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(X - 11, Y + 9, 22, 3);
+        ctx.fillStyle = C('#4a4640'); const st = Math.floor(frame / 10) % 2; ctx.fillRect(X - 8, Y + 7 + (st ? 1 : 0), 4, 3); ctx.fillRect(X + 4, Y + 7 + (st ? 0 : 1), 4, 3);
+        ctx.save(); ctx.translate(X, Y + 8); ctx.rotate(-lean * 0.18 * (e.x < s.p.x ? 1 : -1)); ctx.translate(0, -back);
+        ctx.fillStyle = C('#a8a49a'); ctx.fillRect(-11, -24 + wob, 22, 24);
+        ctx.fillStyle = C('#c8c4b8'); ctx.fillRect(-10, -23 + wob, 20, 3);
+        ctx.fillStyle = 'rgba(80,70,60,0.35)'; ctx.fillRect(-11, -10 + wob, 22, 1); ctx.fillRect(-4, -18 + wob, 1, 8); ctx.fillRect(5, -9 + wob, 1, 9); ctx.fillRect(-8, -5 + wob, 6, 1);
+        ctx.fillStyle = '#1a1612'; ctx.fillRect(-6, -17 + wob, 3, 2); ctx.fillRect(3, -17 + wob, 3, 2);
+        if (lean > 0.5) { ctx.fillStyle = '#ff5030'; ctx.fillRect(-5, -17 + wob, 1, 1); ctx.fillRect(4, -17 + wob, 1, 1); }
+        ctx.fillStyle = '#3a3028'; ctx.fillRect(-3, -12 + wob, 6, lean > 0.5 ? 2 : 1);
+        ctx.restore();
         break;
       }
       case 'wanyudo': { // 輪入道: 炎をまとった牛車の輪。真ん中に怒った顔。唸ると炎が大きくなる

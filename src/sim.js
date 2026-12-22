@@ -559,6 +559,7 @@ export function dmgMul(s, e) {
 
 function hit(s, e, base, src, kb) {
   if (e.dead) return;
+  if (e.ai === 'wall' && NURI_WEAK.has(src)) { base *= NURI_CAST; if (s.timeF - (e.clangF ?? -99) > 10) { e.clangF = s.timeF; fx(s, 'nuriBlock', { x: e.x, y: e.y }); snd(s, 'clang'); } }
   const mk = s.p.mikiri > 0 && (src === 'atk' || src === 'sp');
   const d = Math.max(1, Math.round(base * (mk ? MIKIRI_K : 1) * dmgMul(s, e) * (e.ai === 'neck' && e.state === 'neck' ? NECK_K : 1) * (src === 'zap' && s.duo.itekaminari && e.frost > 0 ? 1.6 : 1) * (src === 'wind' && s.duo.kaenbo && e.burn > 0 ? 2 : 1)));
   e.hp -= d; e.flash = 6;
@@ -570,6 +571,8 @@ function hit(s, e, base, src, kb) {
   if (e.hp <= 0) killEnemy(s, e);
 }
 
+export const NURI_CAST = 0.25, NURI_SHOVE = 5; // 押し返しは主人公の kx/ky（1フレームに 0.8 倍で弱まる＝およそ 5倍の距離）
+const NURI_WEAK = new Set(['cast', 'wind', 'zap', 'frost']); // 火の壺・灯籠・針・やけどはふつうに効く
 export const WHEEL_EVERY = 210, WHEEL_REV = 40, WHEEL_RUSH = 3.0;
 export const NECK_L = 130, NECK_T = 40, NECK_K = 1.5;
 export const CHAIN_F = 150;
@@ -908,6 +911,14 @@ function updateEnemy(s, e) {
         }
       } else if (e.state === 'aim') { if (e.t > 40) { e.state = 'rest'; e.t = 0; } }
       else if (e.state === 'rest') { if (e.t > 55) { e.state = 'idle'; e.t = rint(s, 0, 40); } }
+      break;
+    }
+    case 'wall': { // 塗壁: のっそり近づき、近いと身をのけぞらせて（NURI 予兆の輪）から体当たりで押し返す。術はほとんど効かない
+      if (e.state === 'idle') {
+        moveToward(s, e, p.x, p.y, e.spd * slow);
+        if (e.t > 70 && d < 40) { e.state = 'lean'; e.t = 0; warn(s, { kind: 'circle', x: e.x, y: e.y, r: 30, t: 34, dmg: e.dmg, snd: 'slam', owner: e.uid, then: () => { if (e.dead) return; s.shake = Math.max(s.shake, 6); fx(s, 'nuriSlam', { x: e.x, y: e.y }); const pp = s.p, dd = Math.hypot(pp.x - e.x, pp.y - e.y) || 1; if (dd < 46 && !(pp.dashT > 0)) { pp.kx = (pp.x - e.x) / dd * NURI_SHOVE; pp.ky = (pp.y - e.y) / dd * NURI_SHOVE; } } }); }
+      } else if (e.state === 'lean') { if (e.t > 50) { e.state = 'idle'; e.t = rint(s, 0, 20); } }
+      if (d < e.r + p.r) hurtPlayer(s, Math.round(e.dmg * 0.5), e.x, e.y);
       break;
     }
     case 'wheel': { // 輪入道: 斜めに転がって壁ではね返る。ときどき止まって唸り（WHEEL_REV）、主人公めがけて突っ込む

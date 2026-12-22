@@ -9,6 +9,7 @@ export const ENEMIES = {
   bomber:   { name: '爆ぜ玉', hp: 18, r: 6, speed: 1.35, dmg: 14, cost: 1.5, ai: 'bomber', gold: 1 },
   kama:     { name: '鎌鼬', hp: 30, r: 6, speed: 1.05, dmg: 11, cost: 2, ai: 'dasher', gold: 2 },
   wari:     { name: '分かれ火', hp: 44, r: 8, speed: 0.6, dmg: 8, cost: 2.5, ai: 'chase', gold: 2, split: 'wisp' },
+  nuri:     { name: '塗壁', hp: 120, r: 11, speed: 0.4, dmg: 12, cost: 3.5, ai: 'wall', gold: 4, heavy: true, wall: true }, // 術の傷は NURI_CAST 倍。近いと体当たりで押し返す
   wanyudo:  { name: '輪入道', hp: 40, r: 8, speed: 1.0, dmg: 11, cost: 2.5, ai: 'wheel', gold: 2 },
   rokuro:   { name: 'ろくろ首', hp: 50, r: 8, speed: 0.5, dmg: 10, cost: 2.5, ai: 'neck', gold: 3 },
   kagebun:  { name: '影分身', hp: 34, r: 10, speed: 0.75, dmg: 9, cost: 0, ai: 'decoy', gold: 0 },
@@ -27,8 +28,8 @@ export const BOSSES = {
 export const AREAS = [
   { name: '竹林の参道', theme: 'bamboo', enemies: ['wisp', 'boar', 'kasa', 'lantern', 'bomber'], boss: 'tengu', alt: 'gama', budget: [5, 7, 8, 10, 11], hpMul: 1, dmgMul: 1 },
   { name: '夜の墓所', theme: 'grave', enemies: ['wisp', 'boar', 'kasa', 'samurai', 'bomber', 'summoner', 'kama', 'wari', 'rokuro', 'wanyudo'], boss: 'gasha', alt: 'kage', budget: [9, 11, 12, 14, 15], hpMul: 1.5, dmgMul: 1.3 },
-  { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp', 'kama', 'wari', 'rokuro', 'wanyudo'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
-  { name: '奥の院', theme: 'moon', deep: true, enemies: ['kama', 'samurai', 'bomber', 'summoner', 'kasa', 'boar', 'wisp', 'lantern', 'wari', 'rokuro', 'wanyudo'], boss: 'yoko', budget: [19, 21, 23, 25, 27], hpMul: 3.4, dmgMul: 2.4 },
+  { name: '宵闇の本殿', theme: 'shrine', enemies: ['samurai', 'bomber', 'summoner', 'lantern', 'kasa', 'boar', 'wisp', 'kama', 'wari', 'rokuro', 'wanyudo', 'nuri'], boss: 'priest', budget: [13, 15, 16, 18, 20], hpMul: 2.1, dmgMul: 1.6 },
+  { name: '奥の院', theme: 'moon', deep: true, enemies: ['kama', 'samurai', 'bomber', 'summoner', 'kasa', 'boar', 'wisp', 'lantern', 'wari', 'rokuro', 'wanyudo', 'nuri'], boss: 'yoko', budget: [19, 21, 23, 25, 27], hpMul: 3.4, dmgMul: 2.4 },
 ];
 export const BASE_AREAS = 3; // ここまでで踏破。奥の院は選んだ人だけ
 export const ROOMS_PER_AREA = 7; // 0..4 戦闘, 5 店, 6 ボス
