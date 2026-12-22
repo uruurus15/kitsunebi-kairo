@@ -3,7 +3,7 @@ import { VW, VH, RX0, RX1, RY0, RY1 } from './core.js';
 import { SPIRITS, BOSSES } from './data.js';
 import { SS, snap, clamp01, smooth, h2, mk, css, lite, dark, mix, glow, puff, shadow, blob, poly, rr, oval, body, ball, stroke, flame, vignette } from './art.js';
 import { drawTitle } from './title.js';
-import { getFloor, drawObstacle, drawTorii } from './scene.js';
+import { getFloor, drawObstacle, drawTorii, drawShopMat, drawShopKeeper } from './scene.js';
 import { ELEM_COL, crescent, drawMiko, drawFoe, spiritPic, rewardIcon, coin } from './actors.js';
 
 const TH = {
@@ -121,6 +121,7 @@ export function createRenderer(canvas) {
     ctx.drawImage(floor.c, 0, 0, VW, VH);
     drawAir(s, 0);
     drawDoors(s);
+    if (s.room.kind === 'shop') drawShopMat(ctx, frame);
     for (const z of s.zones) drawZone(z);
     for (const w of s.warns) drawWarn(w);
     for (const o of s.spikes || []) drawSpikes(o, s);
@@ -131,6 +132,7 @@ export function createRenderer(canvas) {
     const list = [];
     for (const o of s.room.obs) list.push({ y: o.y + o.h, f: () => drawObs(o, s) });
     for (const it of s.room.shop) list.push({ y: it.y + 6, f: () => drawShopItem(it, s) });
+    if (s.room.kind === 'shop') list.push({ y: 126, f: () => drawShopKeeper(ctx, 86, 122, frame) });
     for (const k of s.picks) list.push({ y: k.y, f: () => drawPick(k, s) });
     for (const o of s.props || []) if (!o.dead) list.push({ y: o.y, f: () => drawJar(o) });
     for (const e of s.enemies) list.push({ y: e.y, f: () => drawEnemy(e, s) });
@@ -420,7 +422,7 @@ export function createRenderer(canvas) {
     const b = s.boss;
     if (b && !b.dead && s.room.kind === 'boss' && b.spawnT <= 0) {
       const w = 236, x = (VW - w) / 2, y = VH - 11, q = Math.max(0, b.hp) / b.maxHp, c = b.phase === 3 ? (frame % 20 < 10 ? '#ff2a24' : '#ff7a3a') : b.phase === 2 ? '#ff6a38' : '#f0c04c'; bossSeen = bossSeen < q ? q : bossSeen + (q - bossSeen) * 0.05;
-      poly(ctx, [x - 9, y + 2.4, x - 2, y - 2.6, x + w + 2, y - 2.6, x + w + 9, y + 2.4, x + w + 2, y + 7.4, x - 2, y + 7.4]); ctx.fillStyle = 'rgba(12,4,10,0.86)'; ctx.fill(); stroke(ctx, '#d8a850', 0.8); ctx.fillStyle = '#34101a'; ctx.fillRect(x, y, w, 4.8); ctx.fillStyle = '#ffe8c8'; ctx.fillRect(x, y, w * bossSeen, 4.8); const g = ctx.createLinearGradient(0, y, 0, y + 4.8); g.addColorStop(0, lite(c, 0.4)); g.addColorStop(1, dark(c, 0.3)); ctx.fillStyle = g; ctx.fillRect(x, y, w * q, 4.8); if (BOSSES[b.id]) { ctx.textAlign = 'center'; label(BOSSES[b.id].name, VW / 2, y - 5, 10, '#ffeecb', '#2a0610'); ctx.textAlign = 'left'; }
+      poly(ctx, [x - 9, y + 2.4, x - 2, y - 2.6, x + w + 2, y - 2.6, x + w + 9, y + 2.4, x + w + 2, y + 7.4, x - 2, y + 7.4]); ctx.fillStyle = 'rgba(12,4,10,0.86)'; ctx.fill(); stroke(ctx, '#d8a850', 0.8); ctx.fillStyle = '#34101a'; ctx.fillRect(x, y, w, 4.8); ctx.fillStyle = '#ffe8c8'; ctx.fillRect(x, y, w * bossSeen, 4.8); const g = ctx.createLinearGradient(0, y, 0, y + 4.8); g.addColorStop(0, lite(c, 0.4)); g.addColorStop(1, dark(c, 0.3)); ctx.fillStyle = g; ctx.fillRect(x, y, w * q, 4.8); if (BOSSES[b.id]) { ctx.textAlign = 'left'; label(BOSSES[b.id].name, x + w + 13, y + 6, 10, '#ffeecb', '#2a0610'); }
     }
   }
   let hpSeen = 1, bossSeen = 1;
