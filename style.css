@@ -139,8 +139,8 @@ html, body { font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", 
 .logo small { position: absolute; right: 5.9em; top: 0.7em; font-size: 0.2em; letter-spacing: 0.42em; color: #ffdca0; font-weight: 600; text-shadow: 0 0 6px #000, 0 1px 2px #000; white-space: nowrap; }
 .logo i { position: absolute; bottom: -1.75em; right: 0.95em; font-size: 0.34em; font-style: normal; font-weight: 800; writing-mode: horizontal-tb; padding: 0.28em 0.32em 0.32em; background: #c4221a; color: #fff2e6; border-radius: 0.14em; box-shadow: inset 0 0 0 0.07em #c4221a, inset 0 0 0 0.13em #ffd8c8, 0 0 0.6em rgba(255,60,30,0.6); }
 #scr-title .lead { position: absolute; left: 1.6em; bottom: 1.2em; margin: 0; text-align: left; font-size: 1.08em; line-height: 1.85; font-weight: 600; color: #fff0d6; text-shadow: 0 0 5px #000, 0 0 9px #000, 0 1px 2px #000; }
-#scr-title .menu { position: absolute; right: 11.4em; bottom: 4.6em; width: 13.4em; min-width: 0; gap: 0.42em; }
-#title-info { position: absolute; right: 11.4em; bottom: 1.2em; width: 15em; text-align: right; font-size: 0.95em; font-weight: 600; text-shadow: 0 1px 3px #000; }
+#scr-title .menu { position: absolute; right: 11.4em; bottom: 5.4em; width: 13.4em; min-width: 0; gap: 0.34em; }
+#title-info { position: absolute; right: 11.4em; bottom: 1.2em; width: 24em; text-align: right; font-size: 0.95em; font-weight: 600; text-shadow: 0 1px 3px #000; }
 #ver { bottom: 0.3em; left: 0.6em; right: auto; font-size: 0.7em; }
 
 .menu button, .up button { position: relative; font-size: 1.18em; font-weight: 700; letter-spacing: 0.08em; padding: 0.46em 1.2em; color: #ffeed0; border: 1px solid #9a6a30; border-radius: 2px; background: linear-gradient(180deg, rgba(74,20,22,0.94), rgba(32,8,16,0.94)); box-shadow: inset 0 0 0 2px rgba(20,4,10,0.75), inset 0 0 0 3px rgba(230,170,80,0.28), 0 2px 6px rgba(0,0,0,0.55); text-shadow: 0 1px 2px #000; }
