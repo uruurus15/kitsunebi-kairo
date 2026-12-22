@@ -16,7 +16,6 @@ bindMouse(canvas, VW, VH);
 let s = null, mode = 'title', acc = 0, lastT = 0, slowT = 0; // slowT: ボスを倒したあとのゆっくり（秒。画面の速さによらない）
 let save = loadSave();
 let lastBanner = null, lastBoss = null, boonSel = 0, boonShown = null, finished = false;
-let backdrop = newRun({}, 7);
 let autoBot = null; // 検証用（window.__kb.bot に関数を入れると自動で動く）
 
 function loadSave() {
@@ -180,14 +179,14 @@ function showBoon() {
   boonAt = performance.now();
   boonShown = pend; boonSel = 0;
   const sp = SPIRITS[pend.spirit];
-  $('boon-title').innerHTML = `<span style="color:${sp.color}">${sp.name}</span>のお守り <small>— ${sp.word}</small>`;
+  $('boon-title').innerHTML = `<img src="${R.spiritImg(pend.spirit)}" alt=""><span style="color:${sp.color}">${sp.name}</span>のお守り <small>— ${sp.word}</small>`;
   const box = $('boon-cards'); box.innerHTML = '';
   pend.opts.forEach((o, i) => {
     const rar = RARITY[o.rar];
     const cur = o.slot !== 'pas' && o.slot !== 'duo' && s.boons[o.slot];
     const duo = o.slot === 'duo' ? DUOS[o.duo] : null;
     const c = document.createElement('button'); c.className = 'card' + (duo ? ' duo' : ''); c.style.setProperty('--c', sp.color); c.style.setProperty('--r', rar.color);
-    c.innerHTML = `<div class="key">${i + 1}</div><div class="slot">${SLOT_NAME[o.slot]}</div><div class="rar">${duo ? duo.name : rar.name}</div>
+    c.innerHTML = `<div class="key">${i + 1}</div><img class="sp" src="${R.spiritImg(pend.spirit)}" alt=""><div class="slot">${SLOT_NAME[o.slot]}</div><div class="rar">${duo ? duo.name : rar.name}</div>
       <div class="txt">${duo ? duo.text + '<br><small>（' + duo.elems.map(x => Object.values(SPIRITS).find(p => p.elem === x).name).join('＋') + '）</small>' : boonText(o.spirit, o.slot, rar.k)}</div>
       ${cur ? `<div class="cur">今：${SPIRITS[cur.spirit].name}の${SLOT_NAME[o.slot]}（${RARITY[cur.rar].name}）と入れ替え</div>` : o.slot === 'pas' ? '<div class="cur">加護は重ねがけできる</div>' : ''}`;
     c.addEventListener('click', () => pickBoon(i));
@@ -261,9 +260,9 @@ function hudUpdate() {
   let html = '';
   for (const slot of ['atk', 'sp', 'dash', 'cast']) {
     const b = s.boons[slot];
-    html += b ? `<span class="chip" style="--c:${SPIRITS[b.spirit].color}" title="${SPIRITS[b.spirit].name}の${SLOT_NAME[slot]}">${SLOT_NAME[slot][0]}${b.rar ? '<i>' + RARITY[b.rar].name + '</i>' : ''}</span>` : `<span class="chip off">${SLOT_NAME[slot][0]}</span>`;
+    html += b ? `<span class="chip" style="--c:${SPIRITS[b.spirit].color};background-image:url(${R.spiritImg(b.spirit)})" title="${SPIRITS[b.spirit].name}の${SLOT_NAME[slot]}">${SLOT_NAME[slot][0]}${b.rar ? '<i>' + RARITY[b.rar].name + '</i>' : ''}</span>` : `<span class="chip off">${SLOT_NAME[slot][0]}</span>`;
   }
-  for (const [el, v] of Object.entries(s.pas)) if (v) { const sp = Object.values(SPIRITS).find(x => x.elem === el); html += `<span class="chip pas" style="--c:${sp.color}" title="${sp.name}の加護">護<i>${v}</i></span>`; }
+  for (const [el, v] of Object.entries(s.pas)) if (v) { const sp = Object.values(SPIRITS).find(x => x.elem === el); html += `<span class="chip pas" style="--c:${sp.color};background-image:url(${R.spiritImg(Object.keys(SPIRITS).find(k => SPIRITS[k] === sp))})" title="${sp.name}の加護">護<i>${v}</i></span>`; }
   if (s.p.stones) html += `<span class="chip stone" title="力の石">石<i>${s.p.stones}</i></span>`;
   for (const id of Object.keys(s.duo || {})) html += `<span class="chip duo" title="${DUOS[id].name}：${DUOS[id].text}">組</span>`;
   if (html !== hudUpdate.last) { $('hud-boons').innerHTML = html; hudUpdate.last = html; }
@@ -316,7 +315,7 @@ function frame(t) {
   } else {
     readInput();
     if (mode === 'result' && s) R.draw(s);
-    else { R.tick(backdrop); R.draw(backdrop, false); }
+    else R.title(mode !== 'title');
   }
   if (msgT > 0 && --msgT === 0) $('msg').classList.remove('on');
 }
